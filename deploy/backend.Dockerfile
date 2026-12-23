@@ -2,7 +2,12 @@
 FROM composer:2 AS composer
 
 FROM php:8.3-fpm-alpine AS base
-RUN docker-php-ext-install pdo_mysql opcache
+# gd and exif clean and resize the listing photos.
+RUN apk add --no-cache libjpeg-turbo libpng libwebp \
+    && apk add --no-cache --virtual .build libjpeg-turbo-dev libpng-dev libwebp-dev \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install pdo_mysql opcache gd exif \
+    && apk del .build
 COPY --from=composer /usr/bin/composer /usr/bin/composer
 WORKDIR /app
 COPY composer.json composer.lock ./

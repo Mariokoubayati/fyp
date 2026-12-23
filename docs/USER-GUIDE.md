@@ -6,6 +6,8 @@
 2. Open the email from UniCircle and tap the link (it works for one hour; check spam). Until you do, you cannot lend, borrow, sell or see other students.
 3. In **Profile**, open **My courses** and add yours. Then **Edit profile** to add interests and skills. Home uses these to suggest things to you.
 
+**Forgot your password?** Tap **Forgot password?** on the sign-in screen and open the link in the email. A new password signs you out on every other phone.
+
 ## The five tabs
 
 | Tab | What you do there |
@@ -25,7 +27,7 @@
 
 ## Buy and sell
 
-1. **Sell an item**: title, price, category, condition.
+1. **Sell an item**: up to 4 photos, title, price, category, condition. You can change the photos later, until it is sold.
 2. The buyer taps **Message the seller**, and you agree where to meet.
 3. After the sale, open your listing, tap **Mark as sold** and pick the buyer. The buyer can then rate you.
 
@@ -56,5 +58,5 @@ Loans repaid within 48 hours do not count, and neither does repeating deals with
 
 ## Safety
 
-- In a chat, tap **…** to **report** or **block** someone. Blocking stops messages both ways.
+- In a chat, tap **…** to **report** or **block** someone. Blocking stops messages both ways. To undo it, open the chat or the student's profile and tap **Unblock**.
 - Your messages are encrypted in our database. Other students never see your email.

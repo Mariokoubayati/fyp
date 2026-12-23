@@ -1,6 +1,6 @@
 # Database schema
 
-MySQL 8, 21 application tables. Generated from the live production database on 2026-12-23. The source of truth is `backend/database/migrations/`.
+MySQL 8, 22 application tables. Generated from the live production database on 2026-12-23. The source of truth is `backend/database/migrations/`.
 
 Laravel also creates its own tables (`cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `sessions`, `migrations`, `password_reset_tokens`). They hold no student data worth describing here, apart from signed-out tokens and rate-limit counters in `cache`.
 
@@ -30,6 +30,7 @@ erDiagram
     users ||--o{ listings : "buyer_id"
     courses ||--o{ listings : "course_id"
     users ||--o{ listings : "seller_id"
+    listings ||--o{ listing_photos : "listing_id"
     listings ||--o{ listing_ratings : "listing_id"
     users ||--o{ listing_ratings : "ratee_id"
     users ||--o{ listing_ratings : "rater_id"
@@ -68,6 +69,7 @@ One row per student. `trust_score` is a copy of the latest score for fast lists.
 | `trust_score` | smallint unsigned | no |  |
 | `email_verified_at` | timestamp | yes |  |
 | `password` | varchar(255) | no |  |
+| `password_changed_at` | timestamp | yes |  |
 | `remember_token` | varchar(100) | yes |  |
 | `created_at` | timestamp | yes |  |
 | `updated_at` | timestamp | yes |  |
@@ -252,6 +254,20 @@ Items for sale. `buyer_id` is filled when it is sold.
 | `sold_at` | timestamp | yes |  |
 | `created_at` | timestamp | yes |  |
 | `updated_at` | timestamp | yes |  |
+
+### `listing_photos`
+
+Up to 4 photos per item. `file` is the random name in the photo storage.
+
+| Column | Type | Empty allowed | Link |
+|---|---|---|---|
+| `id` | bigint unsigned | no | primary key |
+| `listing_id` | bigint unsigned | no | → `listings`, deleted with it |
+| `file` | varchar(255) | no |  |
+| `created_at` | timestamp | yes |  |
+| `updated_at` | timestamp | yes |  |
+
+Unique: `file`
 
 ### `listing_ratings`
 

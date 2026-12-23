@@ -19,9 +19,11 @@ class SecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('Referrer-Policy', 'no-referrer');
-        $response->headers->set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+        // The page to choose a new password is the only one with a form.
+        $forms = $request->is('reset-password', 'reset-password/*') ? "'self'" : "'none'";
+        $response->headers->set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action {$forms}");
 
-        if ($request->is('api/*')) {
+        if ($request->is('api/*', 'reset-password', 'reset-password/*')) {
             $response->headers->set('Cache-Control', 'no-store, private');
         }
 

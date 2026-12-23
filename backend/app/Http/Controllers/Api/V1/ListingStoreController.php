@@ -21,7 +21,7 @@ class ListingStoreController extends Controller
         $listing->seller()->associate($request->user());
         $listing->save();
 
-        return (new ListingResource($listing->load(['seller', 'course'])))
+        return (new ListingResource($listing->load(['seller', 'course', 'photos'])))
             ->response()
             ->setStatusCode(201);
     }

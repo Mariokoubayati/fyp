@@ -28,6 +28,8 @@ What was checked, what was wrong, what was fixed, and what stays as a known limi
 | Input | Every request is validated. Queries use bound parameters. Extra fields such as `trust_score` are ignored |
 | Messages | AES-256 encrypted in the database, HTTPS on the way. **Not** end-to-end encrypted: the server can read them |
 | Phone | The token is in the iOS Keychain or Android Keystore |
+| Forgotten password | A one-time link, valid for 1 hour. The answer never tells whether an account exists. A new password signs out every other phone |
+| Photos | The server draws every photo again: this removes the GPS position phones hide in photos and anything that is not a picture. Size limits stop oversized files |
 | Server | Debug off, database and AI service not reachable from outside, secrets created on the machine and never in Git |
 
 ## Known limits (say them in the report)
@@ -38,4 +40,5 @@ What was checked, what was wrong, what was fixed, and what stays as a known limi
 - **Three new, confirmed friends can give the full +75 vouch bonus.**
 - **Repaying a defaulted loan is possible, but the -150 stays.**
 - A few advisories remain in Expo's build tools. They run on the developer's laptop, are not inside the app, and need an update from Expo.
-- There is no password reset yet. A student who forgets the password cannot get back in.
+- **Listing photos have no sign-in of their own.** The address contains 40 random letters and is only given to signed-in students, but a student who copies it can share it.
+- **Nobody checks photos before they appear.** Students can report the seller.

@@ -15,7 +15,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getErrorMessage } from '@/api/errors';
-import { blockStudent, ChatMessage, fetchMessages, MessagePage, reportStudent, ReportReason, sendMessage } from '@/api/messaging';
+import { blockStudent, ChatMessage, fetchMessages, MessagePage, reportStudent, ReportReason, sendMessage, unblockStudent } from '@/api/messaging';
+import { Button } from '@/components/Button';
 import { Loading } from '@/components/Loading';
 import { useScreenFocus } from '@/hooks/useScreenFocus';
 import { colors, radius, spacing, typography } from '@/theme';
@@ -42,11 +43,12 @@ export default function Chat() {
   const [error, setError] = useState<string | null>(null);
   /** Which bottom sheet is open: the options menu, the report reasons, or the block confirmation. */
   const [sheet, setSheet] = useState<'menu' | 'report' | 'block' | null>(null);
+  const [blocked, setBlocked] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const lastId = useRef<number | undefined>(undefined);
 
-  const merge = useCallback(({ messages: incoming, seenUpTo }: MessagePage) => {
+  const merge = useCallback(({ messages: incoming, seenUpTo }: Pick<MessagePage, 'messages' | 'seenUpTo'>) => {
     if (incoming.length === 0 && seenUpTo === null) {
       return;
     }
@@ -71,6 +73,7 @@ export default function Chat() {
         .then((page) => {
           if (!active) return;
           setMessages([]);
+          setBlocked(page.blockedByMe);
           merge(page);
         })
         .catch((e) => active && setError(getErrorMessage(e)));
@@ -117,7 +120,23 @@ export default function Chat() {
     setSheet(null);
     if (!otherId) return;
     blockStudent(otherId)
-      .then(() => setNotice(`You blocked ${params.name ?? 'this student'}. Neither of you can send messages now.`))
+      .then(() => {
+        setBlocked(true);
+        setNotice(null);
+        setError(null);
+      })
+      .catch((e) => setError(getErrorMessage(e)));
+  }
+
+  function unblock() {
+    setSheet(null);
+    if (!otherId) return;
+    unblockStudent(otherId)
+      .then(() => {
+        setBlocked(false);
+        setError(null);
+        setNotice(`You unblocked ${params.name ?? 'this student'}.`);
+      })
       .catch((e) => setError(getErrorMessage(e)));
   }
 
@@ -158,24 +177,31 @@ export default function Chat() {
         )}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-        <View style={styles.composer}>
-          <TextInput
-            style={styles.input}
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Write a message"
-            multiline
-            maxLength={2000}
-          />
-          <Pressable
-            accessibilityLabel="Send"
-            style={[styles.send, (!draft.trim() || sending) && styles.sendDisabled]}
-            onPress={send}
-            disabled={!draft.trim() || sending}
-          >
-            <Ionicons name="send" size={18} color={colors.onPrimary} />
-          </Pressable>
-        </View>
+        {blocked ? (
+          <View style={styles.blocked}>
+            <Text style={typography.caption}>You blocked {params.name ?? 'this student'}. Neither of you can send messages.</Text>
+            <Button title="Unblock" variant="secondary" onPress={unblock} />
+          </View>
+        ) : (
+          <View style={styles.composer}>
+            <TextInput
+              style={styles.input}
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="Write a message"
+              multiline
+              maxLength={2000}
+            />
+            <Pressable
+              accessibilityLabel="Send"
+              style={[styles.send, (!draft.trim() || sending) && styles.sendDisabled]}
+              onPress={send}
+              disabled={!draft.trim() || sending}
+            >
+              <Ionicons name="send" size={18} color={colors.onPrimary} />
+            </Pressable>
+          </View>
+        )}
       </KeyboardAvoidingView>
 
       <Modal visible={sheet !== null} transparent animationType="fade" onRequestClose={() => setSheet(null)}>
@@ -187,9 +213,15 @@ export default function Chat() {
                 <Pressable style={styles.option} onPress={() => setSheet('report')}>
                   <Text style={typography.body}>Report</Text>
                 </Pressable>
-                <Pressable style={styles.option} onPress={() => setSheet('block')}>
-                  <Text style={[typography.body, styles.danger]}>Block</Text>
-                </Pressable>
+                {blocked ? (
+                  <Pressable style={styles.option} onPress={unblock}>
+                    <Text style={typography.body}>Unblock</Text>
+                  </Pressable>
+                ) : (
+                  <Pressable style={styles.option} onPress={() => setSheet('block')}>
+                    <Text style={[typography.body, styles.danger]}>Block</Text>
+                  </Pressable>
+                )}
               </>
             ) : null}
             {sheet === 'report' ? (
@@ -240,6 +272,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     backgroundColor: colors.surface,
   },
+  blocked: { gap: spacing.sm, padding: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
   input: {
     flex: 1,
     maxHeight: 120,

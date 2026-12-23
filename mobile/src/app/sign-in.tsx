@@ -9,7 +9,6 @@ import { Screen } from '@/components/Screen';
 import { useAuth } from '@/context/AuthContext';
 import { colors, spacing, typography } from '@/theme';
 
-
 export default function SignInScreen() {
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
@@ -64,7 +63,13 @@ export default function SignInScreen() {
       {formError ? <Text style={styles.formError}>{formError}</Text> : null}
 
       <Button title="Sign in" onPress={handleSubmit} loading={submitting} />
-      <View style={styles.spacer} />
+      <Text
+        accessibilityRole="link"
+        style={styles.forgot}
+        onPress={() => router.push({ pathname: '/forgot-password', params: { email: email.trim() } })}
+      >
+        Forgot password?
+      </Text>
       <Button title="Create an account" variant="secondary" onPress={() => router.push('/register')} />
     </Screen>
   );
@@ -73,5 +78,5 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   header: { marginTop: spacing.xl, marginBottom: spacing.xl, gap: spacing.xs },
   formError: { ...typography.caption, color: colors.danger, marginBottom: spacing.md },
-  spacer: { height: spacing.sm },
+  forgot: { ...typography.caption, color: colors.primary, fontWeight: '600', textAlign: 'center', paddingVertical: spacing.md },
 });

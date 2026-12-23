@@ -6,8 +6,8 @@ No test plan can prove software is 100% correct. This one makes sure that **ever
 
 | Layer | What it checks | How long | Who | When |
 |---|---|---|---|---|
-| **1. Automated tests** | Every API rule, permission and calculation (377 backend tests, 38 ML tests, app type-check and lint) | runs by itself | GitHub CI | Every pull request |
-| **2. End-to-end script** | All main flows over HTTP against a throwaway copy of the real server (135 checks) | ~5 minutes | You, one command | After setup, after every merge, before a demo |
+| **1. Automated tests** | Every API rule, permission and calculation (394 backend tests, 38 ML tests, app type-check and lint) | runs by itself | GitHub CI | Every pull request |
+| **2. End-to-end script** | All main flows over HTTP against a throwaway copy of the real server (139 checks) | ~5 minutes | You, one command | After setup, after every merge, before a demo |
 | **3. Manual phone checklist** | What only a person can see: screens, taps, keyboard, two phones talking, offline | ~3 hours per platform | You | Once on iPhone, once on Android, then the "smoke" subset after changes |
 
 If layer 1 or 2 fails, fix that first. There is no point testing screens on a broken server.
@@ -66,7 +66,7 @@ Before a full pass, and whenever data gets confusing:
 ## 1. Layer 1: automated tests
 
 ```sh
-cd backend && php artisan test          # 377 tests
+cd backend && php artisan test          # 394 tests
 cd ml && python -m pytest -q            # 38 tests
 cd mobile && npm run typecheck && npx eslint .
 ```
@@ -100,7 +100,7 @@ cd deploy
 
 It builds the real server setup as a throwaway copy, seeds it, runs every check over HTTP and deletes it.
 
-It signs in as A, B, C and U and runs 135 checks over HTTP: access and permissions, profile, interests and courses, the whole study group flow, events (post, topic filter, RSVP, full, cancel), projects (post, request, accept, full team, notification), the whole marketplace flow, a full loan from request to repayment, trust and vouches, messaging with block and report, notifications, My activity and badges, the home feed, token refresh and sign-out. It prints PASS/FAIL per check and ends with `All 135 checks passed.`
+It signs in as A, B, C and U and runs 139 checks over HTTP: access and permissions, profile, interests and courses, the whole study group flow, events (post, topic filter, RSVP, full, cancel), projects (post, request, accept, full team, notification), the whole marketplace flow, a full loan from request to repayment, trust and vouches, messaging with block and report, notifications, My activity and badges, the home feed, token refresh and sign-out. It prints PASS/FAIL per check and ends with `All 139 checks passed.`
 
 It never touches the real data or the demo campus. CI runs the same command on every pull request.
 
@@ -129,6 +129,9 @@ It never touches the real data or the demo campus. CI runs the same command on e
 | AUTH-13 🔥 | Signed in as A, close the app fully (swipe away) and reopen | Still signed in, Home opens | ☐ | ☐ |
 | AUTH-14 | Stay signed in for over an hour (leave the app closed meanwhile), then open Messages | Still signed in, data loads (the app renews the session by itself) | ☐ | ☐ |
 | AUTH-15 🔥 | Profile → Sign out | Back to sign-in; reopening the app stays signed out | ☐ | ☐ |
+| AUTH-16 🔥 | Sign-in → Forgot password? → A's email → Send the link. Open the link from `./unicircle demo logs`, choose a new password | "Password changed"; the new password signs in, the old one does not | ☐ | ☐ |
+| AUTH-17 | While A is signed in on a second device, do AUTH-16 | The second device goes back to the sign-in screen | ☐ | ☐ |
+| AUTH-18 | Open the same link again; ask for a link for an email that has no account | "This link no longer works"; the same "Check your email" screen as for a real account | ☐ | ☐ |
 
 ### 3.2 Profile and courses (PROF)
 
@@ -230,6 +233,10 @@ The tab is now called **Campus**, with a switcher at the top: Study groups / Eve
 | MKT-09 | As B, open the sold listing → rate 5 | "You rated this seller 5/5. Thank you!" | ☐ | ☐ |
 | MKT-10 | As C, open the sold listing | No rating option | ☐ | ☐ |
 | MKT-11 | As A, post another listing → Delete listing | Gone from My listings and Browse | ☐ | ☐ |
+| MKT-12 🔥 | Sell an item with 2 photos from the phone's library (use a normal photo from the camera) | Both show on the listing, upright and sharp; B sees the first one in Browse | ☐ | ☐ |
+| MKT-13 | As A, add photos up to 4, then remove one | "Add photos" disappears at 4; the removed photo is gone for B too | ☐ | ☐ |
+| MKT-14 | iPhone: pick a photo in HEIC format (the default). Then cancel the picker once | It uploads and shows on Android too; cancelling changes nothing | ☐ | n/a |
+| MKT-15 | Airplane mode after picking photos, then Post listing | A clear message, nothing posted twice | ☐ | ☐ |
 
 ### 3.8 Lending (LOAN)
 
@@ -314,14 +321,12 @@ Use two devices: A on the phone, B on the second phone or the browser.
 | MSG-13 | Chat "…" → Block → Block | Green "You blocked…" message; sending now shows "You cannot message this student." | ☐ | ☐ |
 | MSG-14 | On B's device, try to send to A after A blocked B | Refused with the same message | ☐ | ☐ |
 | MSG-15 | Inbox after blocking | That chat shows "(blocked)" | ☐ | ☐ |
-| MSG-16 | Unblock (until there is an unblock button, use the command below) | Messages work again | ☐ | ☐ |
+| MSG-16 | As A in the blocked chat, tap Unblock; block again and unblock from B's profile | Both times messages work again; B never sees an Unblock button | ☐ | ☐ |
 | MSG-17 | Restriction: A, B and C each report the same demo student X; then sign in as X and try to message someone new | X is refused ("cannot start new conversations…"); X can still reply in an existing chat | ☐ | ☐ |
 | MSG-18 | Check the database holds no readable messages | `SELECT body FROM messages LIMIT 3;` shows long `eyJpdi…` strings, not your text | ☐ | ☐ |
 | MSG-19 | Sign in as U (unverified), open any chat "…" → Report | Refused ("Your email address is not verified."); only verified students' reports count | ☐ | ☐ |
 
 ```sh
-# MSG-16: unblock (A unblocks everyone)
-./unicircle demo artisan tinker --execute 'App\Models\Block::where("blocker_id", App\Models\User::firstWhere("email","202300000@ua.edu.lb")->id)->delete();'
 # MSG-17: get a demo student X to report, and sign in as them (password: password)
 ./unicircle demo artisan tinker --execute 'echo App\Models\User::where("email","not like","2023000%")->first()->email;'
 # MSG-17: see open reports, then lift X's restriction (marks their reports reviewed)
@@ -418,7 +423,7 @@ Fix blockers and majors before the usability study. Retest the failed ID and its
 | Layer | Result | Date | By |
 |---|---|---|---|
 | 1. Automated (CI green on the last PR) | | | |
-| 2. `./unicircle check` (135/135) | | | |
+| 2. `./unicircle check` (139/139) | | | |
 | 3. Manual, iPhone (all IDs ticked) | | | |
 | 3. Manual, Android (all IDs ticked) | | | |
 | 4. Deployment checklist | | | |

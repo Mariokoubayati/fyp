@@ -117,5 +117,5 @@ After the build it prints a link. Open it on any Android phone and install the A
 
 - **The app only works while the laptop is on, awake, online and Docker is running.** On a Mac, `caffeinate -dims` in a terminal keeps it awake while plugged in. In Docker Desktop, turn on "Start Docker Desktop when you sign in".
 - The background jobs run every hour (not once a night), so a laptop that sleeps at night still catches up in the morning.
-- Backups are on the same laptop. Copy `deploy/backups` and `deploy/.env` somewhere else now and then.
+- Backups (the database, and the listing photos in `backups/photos`) are on the same laptop. Copy `deploy/backups` and `deploy/.env` somewhere else now and then.
 - To move to a rented server later: install Docker there, copy the repo, `deploy/.env` and the last backup, run `./unicircle start`, then `./unicircle restore FILE` and `./unicircle online`. The code does not change, but the address does, so the app must be rebuilt.

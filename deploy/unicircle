@@ -40,8 +40,8 @@ wait_until_up() {
 bring_up() {
   live --profile live up -d --build --wait --wait-timeout 300 db ml
   live --profile live up -d --build app scheduler web backup
-  live exec -T app php artisan migrate --force
-  live exec -T app php artisan db:seed --force
+  live exec -T app php artisan migrate --force </dev/null
+  live exec -T app php artisan db:seed --force </dev/null
   wait_until_up "$(get WEB_PORT)" || fail "The server did not start. Look at: ./unicircle logs"
 }
 
@@ -136,7 +136,8 @@ cmd_backup() {
   need_setup
   local name; name="$(live --profile live exec -T backup bash /backup.sh now | tail -1 | tr -d '\r')"
   say "Saved: deploy/backups/$name"
-  echo "Copy it and deploy/.env to a USB stick or cloud drive now and then. A backup on the same laptop does not survive losing the laptop."
+  echo "The listing photos are in deploy/backups/photos."
+  echo "Copy the backups folder and deploy/.env to a USB stick or cloud drive now and then. A backup on the same laptop does not survive losing the laptop."
 }
 
 cmd_restore() {
@@ -151,6 +152,11 @@ cmd_restore() {
   live exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE unicircle; CREATE DATABASE unicircle CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" 2>/dev/null'
   gunzip -c "backups/$1" | live exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -uunicircle unicircle'
   bring_up
+  local folder
+  for folder in photos photos-deleted; do
+    [ ! -d "backups/$folder" ] || live cp "backups/$folder/." app:/app/storage/app/photos/
+  done
+  live exec -T app chown -R www-data:www-data storage/app/photos
   say "Restored $1."
 }
 

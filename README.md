@@ -76,7 +76,7 @@ CI (`.github/workflows/ci.yml`) runs the backend suite on MySQL 8 and SQLite, th
 | --- | --- |
 | [`docs/NEXT-STEPS.md`](docs/NEXT-STEPS.md) | What is left to do, step by step |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | The real server, the public address, the app on phones |
-| [`docs/API.md`](docs/API.md) | All 69 endpoints |
+| [`docs/API.md`](docs/API.md) | All 72 endpoints |
 | [`docs/DATABASE.md`](docs/DATABASE.md) | Every table and the ER diagram |
 | [`docs/ALGORITHMS.md`](docs/ALGORITHMS.md) | Trust score, AI risk check, recommender, loan states |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Security review and known limits |

@@ -31,6 +31,6 @@ class ListingMarkSoldController extends Controller
         $trust->record($listing->seller, TrustEventType::SaleCompleted, $listing, counterparty: $buyer);
         $trust->record($buyer, TrustEventType::PurchaseCompleted, $listing, counterparty: $listing->seller);
 
-        return new ListingResource($listing->load(['seller', 'course']));
+        return new ListingResource($listing->load(['seller', 'course', 'photos']));
     }
 }

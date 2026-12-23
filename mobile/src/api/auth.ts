@@ -17,6 +17,11 @@ export async function logout(): Promise<void> {
   await api.post('/auth/logout');
 }
 
+/** Emails a link to choose a new password. The answer is the same whether the account exists or not. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  await api.post('/auth/password/forgot', { email });
+}
+
 export async function fetchCurrentUser(): Promise<User> {
   const { data } = await api.get<ApiEnvelope<User>>('/me');
 

@@ -22,6 +22,7 @@ Limits per minute: 240 requests per student, 30 messages, 10 reports; per addres
 
 | Method | Path | Who | Send | What it does |
 |---|---|---|---|---|
+| POST | `/auth/password/forgot` | anyone | `email` | Emails a link to choose a new password. Same answer whether the account exists or not |
 | POST | `/auth/email/resend` | signed in |  | Sends the verification email again (503 if email is down) |
 | GET | `/auth/email/verify/{id}/{hash}` | anyone | signed link | Confirms the email. A page in a browser, JSON for an API client |
 | POST | `/auth/login` | anyone | `email`, `password` | Returns a token |
@@ -123,6 +124,8 @@ Limits per minute: 240 requests per student, 30 messages, 10 reports; per addres
 | PATCH | `/listings/{listing}` | signed in | same fields, `status`: available, reserved | Edit (seller) |
 | DELETE | `/listings/{listing}` | signed in |  | Remove (seller) |
 | POST | `/listings/{listing}/rating` | confirmed | `stars` 1-5, `comment` | Rate the seller (buyer, once) |
+| POST | `/listings/{listing}/photos` | confirmed | `photo` (file: JPG, PNG or WebP, 8 MB) | Add a photo, up to 4 (seller) |
+| DELETE | `/listings/{listing}/photos/{photo}` | signed in |  | Remove a photo (seller) |
 | POST | `/listings/{listing}/sold` | signed in | `buyer_id` (confirmed student) | Mark as sold (seller) |
 
 ## Lending
@@ -136,6 +139,13 @@ Limits per minute: 240 requests per student, 30 messages, 10 reports; per addres
 | POST | `/loans/{loan}/cancel` | signed in |  | Cancel before the handover |
 | POST | `/loans/{loan}/confirm-handover` | signed in |  | I confirm the cash changed hands |
 | POST | `/loans/{loan}/confirm-repayment` | signed in |  | I confirm it was paid back |
+
+## Pages outside the API
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/photos/{file}` | A listing photo. The random name is the key |
+| GET, POST | `/reset-password/...` | The page to choose a new password, opened from the email |
 
 ## AI service (internal)
 

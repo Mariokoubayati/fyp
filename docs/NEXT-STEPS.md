@@ -19,7 +19,7 @@ The code is finished and frozen. What is left needs people: phones, students, th
 4. Write each problem as a GitHub issue, with a screenshot.
 5. Finish with `./unicircle demo stop`, so the app points to the real server again.
 
-Start with what a browser cannot test and nobody has tried yet: the keyboard over the chat, the date picker, the Android back button, the largest text size, and the app coming back after 5 minutes in the background.
+Start with what a browser cannot test and nobody has tried yet: picking photos on an iPhone and an Android, the keyboard over the chat, the date picker, the Android back button, the largest text size, and the app coming back after 5 minutes in the background.
 
 ## Days 3 to 5: usability study (5 to 8 students, 25 minutes each)
 

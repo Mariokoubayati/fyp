@@ -22,14 +22,15 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started · 🔵 stretch
 | Rule-based trust score (events, tiers, nightly recalc, history) | ✅ | Anti-collusion added (PR #2) |
 | Vouches + public student profile | ✅ | |
 | Mobile app, 5 tabs (Expo Router) | ✅ | The second tab is now **Campus**: study groups, events and projects |
-| Backend tests | ✅ | 377 passing on MySQL 8 and SQLite + 38 ML tests, CI on every PR |
-| Test plan + end-to-end script | ✅ | PR #6: `docs/TEST-PLAN.md` (iPhone + Android checklist), `php artisan app:e2e` (135 checks), browser build for the second account; 3 real bugs fixed |
+| Backend tests | ✅ | 394 passing on MySQL 8 and SQLite + 38 ML tests, CI on every PR |
+| Test plan + end-to-end script | ✅ | PR #6: `docs/TEST-PLAN.md` (iPhone + Android checklist), `php artisan app:e2e` (139 checks), browser build for the second account; 3 real bugs fixed |
 | Messaging + notifications | ✅ | PR #5: chats, block/report, notifications list, header badges |
 | Home feed + recommender | ✅ | PR #4: groups and listings; PR #8: events and projects too |
 | Demo data | ✅ | `DemoSeeder` (40 students, groups, listings, loans, events, projects, interests and skills), identical on every reset |
 | AI trust model (Flask, gradient boosting) | ✅ | Can only lower a tier; rules decide if the service is down |
 | Interests and skills on profiles | ✅ | PR #8: 8 topics, up to 10 skills; shown on public profiles |
 | Event & project hub | ✅ | PR #8: events (topics, capacity, RSVP, day-before reminder, cancel notice), projects (skills needed, join requests, accept or decline, close), both recommended |
+| Forgot password, unblock, listing photos | ✅ | Reset link by email signs out other phones; up to 4 photos per item, GPS data removed |
 | Production server | ✅ | `deploy/unicircle`: HTTPS address, email, daily backups, hourly jobs, AI service on. Guide: `docs/DEPLOYMENT.md` |
 | Security pass | ✅ | 11 problems fixed, each with a test: `docs/SECURITY.md` |
 | Load test | ✅ | 30 students at once: slowest screen 0.7 s (p95), 0 errors. 100 at once: 3 to 5 s, 0 errors (2-CPU test machine) |
@@ -103,7 +104,8 @@ In the supervisor response, events, analytics and badges are labeled stretch (hi
 | 2026-12-23 | Real server, demo campus and test copy are three separate setups; demo data can never reach the real one |
 | 2026-12-23 | Background jobs run every hour instead of once a night, because a laptop sleeps |
 | 2026-12-23 | Accounts whose email is never confirmed are deleted after 7 days |
-| 2026-12-23 | Feature freeze. Ideas after this: password reset, unblock button, listing photos, push notifications, delete my account |
+| 2026-12-23 | Added before the freeze: forgot password, unblock button, listing photos |
+| 2026-12-23 | Feature freeze. Ideas after this: delete my account + privacy page, push notifications |
 
 ## 5. What Mario owns
 
