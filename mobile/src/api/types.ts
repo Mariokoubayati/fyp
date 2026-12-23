@@ -82,6 +82,11 @@ export type ListingCategory = 'books' | 'notes' | 'electronics' | 'supplies' | '
 export type ListingCondition = 'new' | 'like_new' | 'good' | 'fair';
 export type ListingStatus = 'available' | 'reserved' | 'sold';
 
+export interface ListingPhoto {
+  id: number;
+  url: string;
+}
+
 export interface Listing {
   id: number;
   title: string;
@@ -93,6 +98,7 @@ export interface Listing {
   sold_at: string | null;
   created_at: string;
   is_seller: boolean;
+  photos: ListingPhoto[];
   is_buyer: boolean;
   rating?: { stars: number; comment: string | null } | null;
   course?: Course | null;
@@ -161,6 +167,7 @@ export interface StudentProfile extends Student {
   trust: { score: number; tier: TrustTier; max_loan: number };
   vouch_count: number;
   vouched_by_me: boolean;
+  blocked_by_me: boolean;
   badges: EarnedBadge[];
 }
 

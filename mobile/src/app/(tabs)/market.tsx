@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { ListingCard } from '@/components/ListingCard';
 import { Loading } from '@/components/Loading';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { useScreenFocus } from '@/hooks/useScreenFocus';
 import { CATEGORY_OPTIONS } from '@/lib/listings';
 import { colors, radius, spacing, typography } from '@/theme';
 
@@ -31,7 +32,7 @@ export default function Market() {
   const [error, setError] = useState<string | null>(null);
 
   // Refetch on focus (e.g. after posting or selling) and when the filters change.
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       let active = true;
       setError(null);

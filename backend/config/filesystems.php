@@ -38,6 +38,14 @@ return [
             'report' => false,
         ],
 
+        // Listing photos. Sent by PhotoController, never straight from the web server.
+        'photos' => [
+            'driver' => 'local',
+            'root' => storage_path('app/photos'),
+            'serve' => false,
+            'throw' => true,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

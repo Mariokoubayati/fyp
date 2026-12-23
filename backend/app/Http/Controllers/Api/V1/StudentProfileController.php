@@ -26,6 +26,7 @@ class StudentProfileController extends Controller
             'trust' => ['score' => $result->score, 'tier' => $result->tier, 'max_loan' => $result->maxLoan],
             'vouch_count' => Vouch::where('vouchee_id', $user->id)->count(),
             'vouched_by_me' => Vouch::where('voucher_id', $request->user()->id)->where('vouchee_id', $user->id)->exists(),
+            'blocked_by_me' => $request->user()->hasBlocked($user->id),
             'badges' => $user->badges()->orderBy('earned_at')->get()->map(fn (UserBadge $earned): array => [
                 'key' => $earned->badge->value,
                 'title' => $earned->badge->title(),

@@ -221,6 +221,7 @@ class EndToEndCheck extends Command
         $listingId = (int) $created->json('data.id');
 
         $this->check('A negative price is rejected', fn () => $this->as('A')->post('/listings', ['title' => 'Bad', 'price' => -1, 'category' => 'books', 'condition' => 'good']), 422);
+        $this->photoChecks($listingId);
         $this->check('Search finds the listing', fn () => $this->as('B')->get('/listings', ['search' => $title]), 200, fn (Response $r) => collect($r->json('data'))->contains('id', $listingId));
         $this->check('Category filter keeps it', fn () => $this->as('B')->get('/listings', ['category' => 'electronics', 'search' => $title]), 200, fn (Response $r) => collect($r->json('data'))->contains('id', $listingId));
         $this->check('Another student cannot edit it', fn () => $this->as('C')->patch("/listings/{$listingId}", ['price' => 1]), 403);
@@ -422,5 +423,25 @@ class EndToEndCheck extends Command
     private function record(bool $passed, string $label, string $detail = ''): void
     {
         $this->results[] = [$passed ? 'PASS' : 'FAIL', $this->section, $label.($detail !== '' ? " ({$detail})" : '')];
+    }
+
+    private function photoChecks(int $listingId): void
+    {
+        ob_start();
+        imagejpeg(imagecreatetruecolor(2000, 1000));
+        $jpeg = (string) ob_get_clean();
+
+        $added = $this->as('A')->attach('photo', $jpeg, 'photo.jpg')->post("/listings/{$listingId}/photos");
+        $this->record($added->status() === 201 && count($added->json('data.photos') ?? []) === 1, 'Add a photo to a listing', "HTTP {$added->status()}");
+        $url = (string) $added->json('data.photos.0.url');
+        $path = parse_url($url, PHP_URL_PATH);
+
+        // Through the address being tested, which can differ from the public one inside the server.
+        $photo = Http::get(preg_replace('#/api/v1$#', '', rtrim((string) $this->option('base'), '/')).$path);
+        $size = $photo->ok() ? getimagesizefromstring($photo->body()) : false;
+        $this->record($size !== false && $size[0] === 1600, 'The photo loads, made smaller', "HTTP {$photo->status()}");
+
+        $this->record($this->as('B')->attach('photo', $jpeg, 'photo.jpg')->post("/listings/{$listingId}/photos")->status() === 403, 'Another student cannot add a photo', '');
+        $this->check('A file that is not a photo is refused', fn () => $this->as('A')->attach('photo', 'not a photo', 'photo.jpg')->post("/listings/{$listingId}/photos"), 422);
     }
 }

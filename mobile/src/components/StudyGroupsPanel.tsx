@@ -1,10 +1,11 @@
-import { useFocusEffect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { getErrorMessage } from '../api/errors';
 import { fetchStudyGroups, GroupFilter } from '../api/studyGroups';
 import { StudyGroup } from '../api/types';
+import { useScreenFocus } from '../hooks/useScreenFocus';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
 import { Loading } from './Loading';
@@ -33,7 +34,7 @@ export function StudyGroupsPanel() {
 
   // Reload whenever the tab gains focus or the filter changes, so joins made
   // on the detail screen are reflected when the student comes back.
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       let active = true;
       setError(null);

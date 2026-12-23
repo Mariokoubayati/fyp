@@ -30,7 +30,11 @@ class MessageIndexController extends Controller
             ->max('id');
 
         return MessageResource::collection($messages)->additional([
-            'meta' => ['seen_up_to' => $seenUpTo === null ? null : (int) $seenUpTo],
+            'meta' => [
+                'seen_up_to' => $seenUpTo === null ? null : (int) $seenUpTo,
+                // The app offers "Unblock" only to the student who blocked.
+                'blocked_by_me' => $request->user()->hasBlocked($conversation->otherParticipantId($request->user())),
+            ],
         ]);
     }
 }

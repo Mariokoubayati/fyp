@@ -44,6 +44,7 @@ function RootStack() {
       </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="sign-in" />
+        <Stack.Screen name="forgot-password" options={{ headerShown: true, title: 'Forgot password' }} />
         <Stack.Screen name="register" options={{ headerShown: true, title: 'Create account' }} />
       </Stack.Protected>
     </Stack>

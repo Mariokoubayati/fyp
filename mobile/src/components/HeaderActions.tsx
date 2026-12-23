@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fetchBadges } from '@/api/messaging';
+import { useScreenFocus } from '@/hooks/useScreenFocus';
 import { colors, spacing } from '@/theme';
 
 const REFRESH_MS = 30_000;
@@ -23,7 +24,7 @@ function Badge({ count }: { count: number }) {
 export function HeaderActions() {
   const [badges, setBadges] = useState({ messages: 0, notifications: 0 });
 
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       let active = true;
       const load = () =>

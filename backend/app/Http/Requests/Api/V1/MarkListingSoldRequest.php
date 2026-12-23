@@ -17,14 +17,14 @@ class MarkListingSoldRequest extends FormRequest
     }
 
     /**
-     * The buyer must be another student; recording them is what feeds the trust score later.
+     * The buyer must be another verified student (fake accounts would raise the seller's trust score); recording them is what feeds the trust score later.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
-            'buyer_id' => ['required', 'integer', 'exists:users,id', Rule::notIn([$this->user()->id])],
+            'buyer_id' => ['required', 'integer', Rule::exists('users', 'id')->whereNotNull('email_verified_at'), Rule::notIn([$this->user()->id])],
         ];
     }
 
@@ -34,6 +34,7 @@ class MarkListingSoldRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'buyer_id.exists' => 'Pick a student with a verified university email.',
             'buyer_id.not_in' => 'You cannot sell a listing to yourself.',
         ];
     }

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -14,6 +14,7 @@ import { Screen } from '@/components/Screen';
 import { TagList } from '@/components/TagList';
 import { colors, spacing, typography } from '@/theme';
 import { BadgeChips } from '@/components/BadgeChips';
+import { useScreenFocus } from '@/hooks/useScreenFocus';
 
 export default function ProjectDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,7 +25,7 @@ export default function ProjectDetail() {
   const [error, setError] = useState<string | null>(null);
 
   // Reload on focus, so coming back from "Edit" shows the changes.
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       fetchProject(projectId)
         .then(setProject)

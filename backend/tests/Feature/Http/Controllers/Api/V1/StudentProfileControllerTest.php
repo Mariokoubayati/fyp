@@ -3,6 +3,8 @@
 namespace Tests\Feature\Http\Controllers\Api\V1;
 
 use App\Enums\Badge;
+use App\Models\Block;
+use App\Models\Conversation;
 use App\Models\User;
 use App\Models\UserBadge;
 use App\Models\Vouch;
@@ -59,5 +61,20 @@ class StudentProfileControllerTest extends TestCase
             ->assertJsonPath('data.badges.0.key', 'study_buddy')
             ->assertJsonPath('data.badges.0.title', 'Study buddy')
             ->assertJsonPath('data.badges.0.icon', 'book');
+    }
+
+    public function test_only_the_student_who_blocked_is_offered_to_unblock(): void
+    {
+        $blocker = User::factory()->create();
+        $blocked = User::factory()->create();
+        $conversation = Conversation::create(['user_one_id' => min($blocker->id, $blocked->id), 'user_two_id' => max($blocker->id, $blocked->id)]);
+        Block::create(['blocker_id' => $blocker->id, 'blocked_id' => $blocked->id]);
+
+        foreach ([[$blocker, $blocked, true], [$blocked, $blocker, false]] as [$viewer, $other, $expected]) {
+            $this->forgetAuthenticatedRequest();
+            $this->withToken(JWTAuth::fromUser($viewer));
+            $this->getJson(route('api.v1.users.show', $other))->assertOk()->assertJsonPath('data.blocked_by_me', $expected);
+            $this->getJson(route('api.v1.conversations.messages.index', $conversation))->assertOk()->assertJsonPath('meta.blocked_by_me', $expected);
+        }
     }
 }

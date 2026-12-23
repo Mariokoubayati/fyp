@@ -3,25 +3,37 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { getErrorMessage } from '@/api/errors';
-import { deleteListing, fetchListing, markListingSold, rateSeller, setListingStatus } from '@/api/listings';
+import {
+  addListingPhoto,
+  deleteListing,
+  fetchListing,
+  markListingSold,
+  rateSeller,
+  removeListingPhoto,
+  setListingStatus,
+} from '@/api/listings';
 import { Listing, Student } from '@/api/types';
 import { Button } from '@/components/Button';
 import { MessageButton } from '@/components/MessageButton';
 import { Card } from '@/components/Card';
 import { Loading } from '@/components/Loading';
+import { PhotoStrip } from '@/components/PhotoStrip';
 import { Screen } from '@/components/Screen';
 import { StudentPicker } from '@/components/StudentPicker';
 import { CATEGORY_LABELS, CONDITION_LABELS, formatPrice } from '@/lib/listings';
+import { MAX_PHOTOS, pickPhotos } from '@/lib/photos';
 import { colors, spacing, typography } from '@/theme';
 import { BadgeChips } from '@/components/BadgeChips';
 
 export default function ListingDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, photosFailed } = useLocalSearchParams<{ id: string; photosFailed?: string }>();
   const listingId = Number(id);
   const [listing, setListing] = useState<Listing | null>(null);
   const [choosingBuyer, setChoosingBuyer] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    photosFailed ? 'Your item is online, but not every photo was sent. Add the missing ones below.' : null,
+  );
 
   useEffect(() => {
     fetchListing(listingId)
@@ -64,6 +76,14 @@ export default function ListingDetail() {
       await rateSeller(listing.id, stars);
       setListing(await fetchListing(listing.id));
     });
+  const addPhotos = () =>
+    run(async () => {
+      for (const uri of await pickPhotos(MAX_PHOTOS - listing.photos.length)) {
+        setListing(await addListingPhoto(listing.id, uri));
+      }
+    });
+  const removePhoto = (key: string) => run(async () => setListing(await removeListingPhoto(listing.id, Number(key))));
+  const canEditPhotos = listing.is_seller && listing.status !== 'sold';
   const remove = () =>
     run(async () => {
       await deleteListing(listing.id);
@@ -72,6 +92,16 @@ export default function ListingDetail() {
 
   return (
     <Screen scroll safeArea={false}>
+      {listing.photos.length > 0 || canEditPhotos ? (
+        <PhotoStrip
+          photos={listing.photos.map((photo) => ({ key: String(photo.id), uri: photo.url }))}
+          size={listing.photos.length > 0 ? 240 : 104}
+          onAdd={canEditPhotos && listing.photos.length < MAX_PHOTOS ? addPhotos : undefined}
+          onRemove={canEditPhotos ? removePhoto : undefined}
+          busy={busy}
+        />
+      ) : null}
+
       <Card style={styles.card}>
         <Text style={typography.title}>{listing.title}</Text>
         <Text style={styles.price}>{formatPrice(listing.price)}</Text>

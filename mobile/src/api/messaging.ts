@@ -75,14 +75,16 @@ export interface MessagePage {
   messages: ChatMessage[];
   /** Id of the newest of my messages the other student has read, or null. */
   seenUpTo: number | null;
+  /** I blocked this student, so I am the one who can unblock. */
+  blockedByMe: boolean;
 }
 
 export async function fetchMessages(conversationId: number, after?: number): Promise<MessagePage> {
-  const { data } = await api.get<ApiEnvelope<ChatMessage[]> & { meta?: { seen_up_to?: number | null } }>(
+  const { data } = await api.get<ApiEnvelope<ChatMessage[]> & { meta?: { seen_up_to?: number | null; blocked_by_me?: boolean } }>(
     `/conversations/${conversationId}/messages`,
     { params: after ? { after } : undefined },
   );
-  return { messages: data.data, seenUpTo: data.meta?.seen_up_to ?? null };
+  return { messages: data.data, seenUpTo: data.meta?.seen_up_to ?? null, blockedByMe: data.meta?.blocked_by_me ?? false };
 }
 
 export async function sendMessage(conversationId: number, body: string): Promise<ChatMessage> {

@@ -17,7 +17,7 @@
 ## Before the first session (once)
 
 1. Build the Google Form from `google-form.md` and do it once yourself as a test.
-2. Laptop: backend running with the AI service on (test plan steps 0.1 to 0.4), phone on the same network.
+2. Laptop: `./unicircle demo start` in the `deploy` folder, then the app (test plan section 0). **Never run the study on the real server.**
 3. Run the 🔥 smoke cases from the test plan on the phone you will use.
 4. Print or open `tasks.md` and a copy of `observations-template.csv`.
 
@@ -26,8 +26,8 @@
 Reset the data so everyone starts from the same campus:
 
 ```sh
-cd backend
-php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
+cd deploy
+./unicircle demo reset
 ```
 
 Then sign in on the phone as **Test User** (`202300000@ua.edu.lb`, password `password`) and leave it on Home. You play the "other student" (**Test User Two**) in the browser build when a task needs someone to answer (task 4 and task 7).

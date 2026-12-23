@@ -19,6 +19,6 @@ class ListingUpdateController extends Controller
 
         $listing->update($request->validated());
 
-        return new ListingResource($listing->load(['seller', 'course']));
+        return new ListingResource($listing->load(['seller', 'course', 'photos']));
     }
 }

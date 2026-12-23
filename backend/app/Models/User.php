@@ -65,6 +65,11 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
         return $this->hasMany(Block::class, 'blocker_id');
     }
 
+    public function hasBlocked(int $userId): bool
+    {
+        return $this->blocks()->where('blocked_id', $userId)->exists();
+    }
+
     /**
      * Unreviewed reports from this many different verified students stop this student from starting new chats.
      * Unverified accounts never count, so throwaway sign-ups cannot silence anyone.
@@ -114,6 +119,7 @@ class User extends Authenticatable implements JWTSubject, MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'password_changed_at' => 'datetime',
             'password' => 'hashed',
             'study_year' => 'integer',
             'interests' => 'array',

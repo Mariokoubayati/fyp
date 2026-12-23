@@ -1,8 +1,8 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 
-import { resendVerificationEmail } from '@/api/auth';
+import { fetchCurrentUser, resendVerificationEmail } from '@/api/auth';
 import { fetchMyTrust } from '@/api/loans';
 import { TrustSummary } from '@/api/types';
 import { getErrorMessage } from '@/api/errors';
@@ -12,21 +12,44 @@ import { Screen } from '@/components/Screen';
 import { TagList } from '@/components/TagList';
 import { TrustCard } from '@/components/TrustCard';
 import { useAuth } from '@/context/AuthContext';
+import { useScreenFocus } from '@/hooks/useScreenFocus';
 import { colors, spacing, typography } from '@/theme';
 
 export default function Profile() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, updateUser } = useAuth();
   const [resendMessage, setResendMessage] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
   const [trust, setTrust] = useState<TrustSummary | null>(null);
 
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       fetchMyTrust()
         .then(setTrust)
         .catch(() => setTrust(null));
     }, []),
   );
+
+  // The email is confirmed in the browser, so check again whenever the student comes back to the app.
+  const waitingForEmail = !!user && !user.email_verified_at;
+
+  useEffect(() => {
+    if (!waitingForEmail) return;
+
+    const check = () => {
+      fetchCurrentUser()
+        .then((fresh) => {
+          if (!fresh.email_verified_at) return;
+          updateUser(fresh);
+          fetchMyTrust().then(setTrust).catch(() => undefined);
+        })
+        .catch(() => undefined);
+    };
+
+    check();
+    const subscription = AppState.addEventListener('change', (state) => state === 'active' && check());
+
+    return () => subscription.remove();
+  }, [waitingForEmail, updateUser]);
 
   async function handleResend() {
     setResending(true);

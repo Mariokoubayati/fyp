@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
 import { getErrorMessage } from '@/api/errors';
+import { unblockStudent } from '@/api/messaging';
 import { fetchStudent, vouchFor, withdrawVouch } from '@/api/students';
 import { StudentProfile } from '@/api/types';
 import { BadgeGrid } from '@/components/BadgeGrid';
@@ -30,23 +31,22 @@ export default function StudentScreen() {
       .catch((e) => setError(getErrorMessage(e)));
   }, [studentId]);
 
-  const toggleVouch = useCallback(async () => {
-    if (!student) {
-      return;
-    }
+  const run = useCallback(
+    async (action: () => Promise<void>) => {
+      setBusy(true);
+      setError(null);
 
-    setBusy(true);
-    setError(null);
-
-    try {
-      await (student.vouched_by_me ? withdrawVouch(student.id) : vouchFor(student.id));
-      setStudent(await fetchStudent(student.id));
-    } catch (e) {
-      setError(getErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }, [student]);
+      try {
+        await action();
+        setStudent(await fetchStudent(studentId));
+      } catch (e) {
+        setError(getErrorMessage(e));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [studentId],
+  );
 
   if (!student) {
     return error ? (
@@ -84,12 +84,19 @@ export default function StudentScreen() {
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      {student.id !== user?.id ? <MessageButton userId={student.id} title={`Message ${student.name}`} /> : null}
+      {student.blocked_by_me ? (
+        <Card style={styles.card}>
+          <Text style={typography.body}>You blocked {student.name}. Neither of you can send messages.</Text>
+          <Button title="Unblock" variant="secondary" onPress={() => run(() => unblockStudent(student.id))} loading={busy} />
+        </Card>
+      ) : null}
+
+      {student.id !== user?.id && !student.blocked_by_me ? <MessageButton userId={student.id} title={`Message ${student.name}`} /> : null}
 
       <Button
         title={student.vouched_by_me ? 'Withdraw my vouch' : 'Vouch for this student'}
         variant={student.vouched_by_me ? 'secondary' : 'primary'}
-        onPress={toggleVouch}
+        onPress={() => run(() => (student.vouched_by_me ? withdrawVouch(student.id) : vouchFor(student.id)))}
         loading={busy}
       />
       <Text style={[typography.caption, styles.note]}>Only vouch for classmates you personally know and would trust.</Text>
