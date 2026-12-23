@@ -1,0 +1,114 @@
+code,name
+COMM300,Oral and Written Communication
+COMM402,Communication Skills for Engineers
+CSEN103,Communication Skills
+DBMG105,Database Design
+DBMG106,Database Programming
+DBMG107,Database Administration
+DBMG125,Database Design
+DBMG126,Database Programming
+DBMG201,Multimedia Databases and Image Processing
+ECON122,Accounting and Finance
+ECON302,Economics for Engineers
+ELEC101,Fundamental Electronics
+ELEC211,Electronic Circuits
+ELEC212,Digital Logic Design
+ENGI101,CAD and GIS Lab
+ENGI102,Introduction to Engineering
+ENGI103,Entrepreneurship and Innovation
+ETHI300,Ethics in Life and Pluralism
+INFG203,Infographics
+LEGL122,Computer Ethics
+LEGL302,Law for Engineers
+MATH103,Discrete Mathematics
+MATH104,Linear Algebra
+MATH111,Algebra I
+MATH112,Algebra II
+MATH204,Calculus
+MATH211,Calculus I
+MATH212,Calculus II
+MATH213,Calculus III
+MATH302,Probability and Statistics
+MATH322,Applied Probability and Statistics
+MATH402,Operations Research
+MATH403,Numerical Analysis Lab
+MLTM102,Web Design
+MLTM122,Web Design I
+MLTM202,3D Modeling
+MLTM203,Game Programming
+MLTM302,Sound Engineering Lab
+MLTM303,Audiovisual Production Lab
+MLTM304,Editing and Special Effects Lab
+NETW101,Computers and Networks Lab
+NETW205,Introduction to Networks
+NETW206,Routing and Switching Essentials
+NETW207,Scaling and Connecting Networks
+NETW208,Networks Architecture
+NETW228,Computer Networks
+NETW301,Network Design and Optimization
+NETW401,Network Programming Lab
+PELE111,Circuits Analysis
+PELE112,Electrostatics
+PELE113,Electricity and Magnetism
+PJMG101,Project Management
+PRFE303,Final Year Project
+PRFE323,Final Project
+PROG111,Programming I
+PROG112,Programming II
+PROG113,Data Structures
+PROG121,Programming I
+PROG122,Programming II
+PROG123,Data Structure and Algorithms
+PROG211,Object Oriented Programming I
+PROG212,Object Oriented Programming II
+PROG213,Advanced Programming
+PROG214,Artificial Intelligence
+PROG221,Programming III
+PROG223,Advanced Programming
+PROG224,Artificial Intelligence
+PROG302,Web Programming I
+PROG303,Web Programming II
+PROG304,Internet of Things and Big Data
+PROG305,Web Multimedia Technologies
+PROG322,Web Development I
+PROG323,Web Development II
+PROG324,Data Analysis
+PROG401,Mobile Development
+PROG421,Mobile Development
+PROG501,Theory of Computation
+PROG501-EC10,Distributed Systems
+PROG502,Computer Vision and Graphics
+PROG503,Data Analysis and Visualization
+SCOP202,Citizenship and Society
+SCOP222,Citizenship and Society
+SEMB111,Microcontroller
+SEMB211,Microprocessor and Embedded Systems Design
+SIGN103,Signals and Communication Systems
+SIGN113,Multimedia Signal Processing
+SOFT101,Human Computer Interaction
+SOFT102,UX/UI Design
+SOFT103,Software Design Lab
+SOFT121,UX/UI Design
+SOFT201,Software Engineering and Quality Assurance
+SOFT301,Software Development
+SYST107,Open Source Systems - UNIX
+SYST108,Proprietary Systems
+SYST121,Operating Systems
+SYST202,Computer Architecture
+SYST222,Computer Architecture
+SYST223,Cloud Computing
+SYST304,Information Systems Security
+SYST321,Computer Security
+SYST402,Development of Open Source Systems
+SYST403,Interconnection of Open Source Systems
+SYST404,Systems Integration Lab
+SYST405,Applications on Operating Systems
+SYST406,Cloud Computing and Storage
+SYST505,Advanced Security
+TLCM111,Electromagnetics and Transmission Lines
+TLCM112,Microwave Circuits
+TLCM113,Antennas and Satellites
+TLCM121,Information Theory
+TLCM211,Mobile Communication Networks
+TLCM212,Advanced Communication Systems
+WCEN102,English Writing Skills

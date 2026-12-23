@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   FlatList,
@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getErrorMessage } from '@/api/errors';
 import { blockStudent, ChatMessage, fetchMessages, MessagePage, reportStudent, ReportReason, sendMessage } from '@/api/messaging';
 import { Loading } from '@/components/Loading';
+import { useScreenFocus } from '@/hooks/useScreenFocus';
 import { colors, radius, spacing, typography } from '@/theme';
 
 /** How often to check for new messages while the chat is open. */
@@ -62,7 +63,7 @@ export default function Chat() {
   }, []);
 
   // Load the latest page, then poll for newer messages while the screen is focused.
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       let active = true;
 

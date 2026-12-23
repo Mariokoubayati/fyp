@@ -26,6 +26,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Links in emails always use the configured address. Otherwise a forged Host header at sign-up
+        // would put someone else's domain in the verification email.
+        if (! $this->app->environment('local', 'testing')) {
+            URL::forceRootUrl(config('app.url'));
+            URL::forceScheme(parse_url((string) config('app.url'), PHP_URL_SCHEME) ?: 'https');
+        }
+
         VerifyEmail::createUrlUsing(fn (object $notifiable): string => URL::temporarySignedRoute(
             'api.v1.auth.verification.verify',
             now()->addMinutes(config('auth.verification.expire', 60)),
@@ -50,16 +57,25 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(config('messaging.messages_per_minute'))->by((string) $request->user()?->id);
         });
 
+        // Everything behind sign-in. An open chat polls 15 times a minute, so normal use stays far below this.
+        RateLimiter::for('api', function (Request $request): Limit {
+            return Limit::perMinute(240)->by((string) ($request->user()?->id ?? $request->ip()));
+        });
+
         // Sign-ups per network address. Generous enough for a lab full of students
         // behind one campus address, low enough to stop scripted account creation.
         RateLimiter::for('register', function (Request $request): Limit {
             return Limit::perMinute(10)->by((string) $request->ip());
         });
 
-        RateLimiter::for('login', function (Request $request): Limit {
-            return Limit::perMinute(5)->by(
-                Str::transliterate(Str::lower($request->string('email')->toString()).'|'.$request->ip())
-            );
+        RateLimiter::for('login', function (Request $request): array {
+            return [
+                Limit::perMinute(5)->by(
+                    Str::transliterate(Str::lower($request->string('email')->toString()).'|'.$request->ip())
+                ),
+                // One address trying many accounts. High enough for a campus behind one address.
+                Limit::perMinute(60)->by('login-ip|'.$request->ip()),
+            ];
         });
     }
 }

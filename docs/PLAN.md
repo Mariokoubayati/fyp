@@ -2,7 +2,7 @@
 
 Single source of truth for what is left to build. Update the status column as work lands.
 
-**Last updated:** 2026-11-24 · **Current week:** 12 of 16
+**Last updated:** 2026-12-23 · **Current week:** 16 of 16 · **Feature freeze: on.** Only bug fixes from here
 
 > Timeline assumption: Week 1 = Mon 7 Sep 2026, Week 16 ends Sun 27 Dec 2026. Shift every row if the defense date says otherwise.
 
@@ -22,14 +22,18 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started · 🔵 stretch
 | Rule-based trust score (events, tiers, nightly recalc, history) | ✅ | Anti-collusion added (PR #2) |
 | Vouches + public student profile | ✅ | |
 | Mobile app, 5 tabs (Expo Router) | ✅ | The second tab is now **Campus**: study groups, events and projects |
-| Backend tests | ✅ | 363 passing on MySQL 8 and SQLite + 38 ML tests, CI on every PR |
-| Test plan + end-to-end script | ✅ | PR #6: `docs/TEST-PLAN.md` (iPhone + Android checklist), `php artisan app:e2e` (127 checks), browser build for the second account; 3 real bugs fixed |
+| Backend tests | ✅ | 377 passing on MySQL 8 and SQLite + 38 ML tests, CI on every PR |
+| Test plan + end-to-end script | ✅ | PR #6: `docs/TEST-PLAN.md` (iPhone + Android checklist), `php artisan app:e2e` (135 checks), browser build for the second account; 3 real bugs fixed |
 | Messaging + notifications | ✅ | PR #5: chats, block/report, notifications list, header badges |
 | Home feed + recommender | ✅ | PR #4: groups and listings; PR #8: events and projects too |
 | Demo data | ✅ | `DemoSeeder` (40 students, groups, listings, loans, events, projects, interests and skills), identical on every reset |
 | AI trust model (Flask, gradient boosting) | ✅ | Can only lower a tier; rules decide if the service is down |
 | Interests and skills on profiles | ✅ | PR #8: 8 topics, up to 10 skills; shown on public profiles |
 | Event & project hub | ✅ | PR #8: events (topics, capacity, RSVP, day-before reminder, cancel notice), projects (skills needed, join requests, accept or decline, close), both recommended |
+| Production server | ✅ | `deploy/unicircle`: HTTPS address, email, daily backups, hourly jobs, AI service on. Guide: `docs/DEPLOYMENT.md` |
+| Security pass | ✅ | 11 problems fixed, each with a test: `docs/SECURITY.md` |
+| Load test | ✅ | 30 students at once: slowest screen 0.7 s (p95), 0 errors. 100 at once: 3 to 5 s, 0 errors (2-CPU test machine) |
+| Technical docs | ✅ | Database, API, algorithms, security, deployment, user guide |
 | Usability study kit | ✅ | PR #8: `docs/usability/` (task script, Google Form, scoring script, results template) |
 
 ## 2. Phases
@@ -44,7 +48,7 @@ Status legend: ✅ done · 🟡 in progress · ⬜ not started · 🔵 stretch
 | 11 | 3. Recommender | Flask: groups + listings (course, classmates, past partners, time of day, TF-IDF, price); Laravel cache; mobile home feed | precision@5 / recall@5 vs SQL baseline | ✅ PR #4 (done early, Week 10) |
 | 12 | 4. Messaging + notifications | 1:1 chat from profile, listing, loan; polling; bodies encrypted at rest + HTTPS; block/report; in-app notifications (database channel) for loans and messages | Two phones chat, DB stores ciphertext, due-loan reminder appears | ✅ PR #5 (done early, Week 10); phone test pending |
 | 13 | 5. Event & project hub + evaluation | Events (create, RSVP, tags) + projects (skills, join requests) + recommendations for both; SUS kit (tasks, form, scoring script) | Mario runs SUS with 5 to 8 students | 🟡 built in PR #8 (early, Week 12); SUS sessions to run |
-| 14 | 6. Analytics + badges, freeze | Personal dashboard, badge rules; security pass; load test on feed, listings, recommendations | Feature freeze | 🟡 dashboard + 9 badges built (early, Week 12); security pass, load test, freeze to do |
+| 14 | 6. Analytics + badges, freeze | Personal dashboard, badge rules; security pass; load test on feed, listings, recommendations | Feature freeze | ✅ dashboard, badges, security pass, load test, production server, freeze |
 | 15–16 | Report + defense | Chapters, slides, two rehearsals | | ⬜ |
 | Stretch | | Push notifications to the phone (needs an Expo dev build) | | 🔵 |
 
@@ -59,11 +63,12 @@ Nothing from the original proposal is dropped. Only the order changed, as the su
 | Safe marketplace with AI recommendations | ✅ + Phase 3 |
 | P2P lending with AI trust score | ✅ + Phases 1, 2 |
 | Recommendations: groups, items, events, projects | ✅ Phases 3, 5 |
-| Encrypted messages | Phase 4 |
-| Automatic notifications | Phase 4 |
+| Encrypted messages | ✅ Phase 4 |
+| Automatic notifications | ✅ Phase 4 |
 | Event & project hub | ✅ Phase 5 |
 | Engagement analytics & badges | ✅ Phase 6 (dashboard "My activity", 9 badges) |
-| Testing (now concrete) | Phases 0, 2, 3, 5 |
+| Testing (now concrete) | ✅ automated; phone checklist and usability study to run |
+| Complete documentation (schema, API, algorithms, user guide) | ✅ `docs/` |
 
 In the supervisor response, events, analytics and badges are labeled stretch (his request). They are still built.
 
@@ -94,10 +99,12 @@ In the supervisor response, events, analytics and badges are labeled stretch (hi
 | 2026-11-25 | Badges are public on the student profile and never change the trust score; loan and vouch badges count only what the anti-collusion rules count |
 | 2026-11-25 | The dashboard is "My activity" under Profile (no sixth tab); charts are plain views, no chart library |
 | 2026-11-25 | Badges show where students decide, next to the trust score: seller badges on listings, borrower and lender badges on loans, teammate badges on join requests. Only the badges that matter for that choice |
+| 2026-12-23 | The real server runs on Mario's laptop with a free fixed HTTPS address (Tailscale Funnel); moving to a rented server later needs no code change |
+| 2026-12-23 | Real server, demo campus and test copy are three separate setups; demo data can never reach the real one |
+| 2026-12-23 | Background jobs run every hour instead of once a night, because a laptop sleeps |
+| 2026-12-23 | Accounts whose email is never confirmed are deleted after 7 days |
+| 2026-12-23 | Feature freeze. Ideas after this: password reset, unblock button, listing photos, push notifications, delete my account |
 
 ## 5. What Mario owns
 
-- Run `docs/TEST-PLAN.md` on iPhone and Android (about 3 hours each) and log bugs as GitHub issues
-- Run the SUS study with 5 to 8 students (Week 13)
-- Merge the PRs
-- Get the defense date
+See `docs/NEXT-STEPS.md`: merge, put the server online, phone checklist, usability study, report, defense date.

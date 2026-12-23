@@ -1,4 +1,3 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -10,6 +9,7 @@ import { BarChart } from '@/components/BarChart';
 import { Card } from '@/components/Card';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
+import { useScreenFocus } from '@/hooks/useScreenFocus';
 import { colors, spacing, typography } from '@/theme';
 
 const ACTIVITY_SERIES = [
@@ -41,7 +41,7 @@ export default function MyActivity() {
   const [activity, setActivity] = useState<Activity | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       fetchMyActivity()
         .then((data) => {

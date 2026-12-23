@@ -1,0 +1,277 @@
+#!/usr/bin/env bash
+# One command for the real UniCircle server. Works on macOS, Linux and Windows (Git Bash).
+#   ./unicircle help
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+export MSYS_NO_PATHCONV=1
+
+say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
+fail() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
+live() { docker compose --env-file .env "$@"; }
+secret() { openssl rand -hex "$1"; }
+
+need_docker() {
+  command -v docker >/dev/null || fail "Docker is not installed. Get Docker Desktop from docker.com, open it, and run this again."
+  docker info >/dev/null 2>&1 || fail "Docker is not running. Open Docker Desktop, wait until it says it is running, and try again."
+}
+need_setup() { need_docker; [ -f .env ] || fail "Not set up yet. Run: ./unicircle setup"; }
+
+# Compose reads $ and quotes in a specific way; single quotes keep any password exactly as typed.
+put() {
+  local key="$1" value="$2" tmp
+  case "$value" in *"'"*) fail "The value for $key cannot contain a single quote (').";; esac
+  tmp="$(mktemp)"
+  grep -v "^$key=" .env > "$tmp" || true
+  printf "%s='%s'\n" "$key" "$value" >> "$tmp"
+  cat "$tmp" > .env
+  rm -f "$tmp"
+}
+get() { sed -n "s/^$1='\(.*\)'\$/\1/p" .env; }
+
+wait_until_up() {
+  local port="$1" i
+  for i in $(seq 1 60); do
+    curl -fsS -o /dev/null "http://127.0.0.1:$port/up" 2>/dev/null && return 0
+    sleep 2
+  done
+  return 1
+}
+
+bring_up() {
+  live --profile live up -d --build --wait --wait-timeout 300 db ml
+  live --profile live up -d --build app scheduler web backup
+  live exec -T app php artisan migrate --force
+  live exec -T app php artisan db:seed --force
+  wait_until_up "$(get WEB_PORT)" || fail "The server did not start. Look at: ./unicircle logs"
+}
+
+cmd_setup() {
+  need_docker
+  if [ ! -f .env ]; then
+    ( umask 077; : > .env )
+    put APP_KEY "base64:$(openssl rand -base64 32)"
+    put JWT_SECRET "$(secret 48)"
+    put DB_PASSWORD "$(secret 24)"
+    put DB_ROOT_PASSWORD "$(secret 24)"
+    put ML_TOKEN "$(secret 32)"
+    put WEB_PORT 8080
+    put APP_URL "http://localhost:8080"
+    put MAIL_MAILER log
+    say "New secret keys saved in deploy/.env. Keep a copy somewhere safe: without APP_KEY, saved messages can never be read again."
+  fi
+  bring_up
+  say "UniCircle is running on this computer: http://localhost:$(get WEB_PORT)"
+  echo "It has the course list and no users. Next: ./unicircle email, then ./unicircle online"
+}
+
+cmd_email() {
+  need_setup
+  say "Email account that sends the verification links"
+  echo "Gmail: turn on 2-Step Verification, then create an App password at myaccount.google.com/apppasswords"
+  local host port user pass from
+  read -r -p "SMTP server [smtp.gmail.com]: " host; host="${host:-smtp.gmail.com}"
+  read -r -p "Port [587]: " port; port="${port:-587}"
+  read -r -p "Email address (login): " user
+  read -r -s -p "App password (hidden while you type): " pass; echo
+  read -r -p "Send from [$user]: " from; from="${from:-$user}"
+  [ "$host" = smtp.gmail.com ] && pass="${pass// /}"
+  put MAIL_MAILER smtp; put MAIL_HOST "$host"; put MAIL_PORT "$port"
+  put MAIL_USERNAME "$user"; put MAIL_PASSWORD "$pass"; put MAIL_FROM_ADDRESS "$from"
+  if [ "$port" = 465 ]; then put MAIL_SCHEME smtps; else put MAIL_SCHEME smtp; fi
+  bring_up
+  local to
+  read -r -p "Send a test email to (Enter to skip): " to
+  [ -z "$to" ] || cmd_email_test "$to"
+}
+
+cmd_email_test() {
+  need_setup
+  [ -n "${1:-}" ] || fail "Usage: ./unicircle email-test you@example.com"
+  live exec -T app php artisan app:email-test "$1"
+}
+
+cmd_online() {
+  need_setup
+  live --profile online up -d tunnel
+  sleep 3
+  if ! live --profile online exec -T tunnel tailscale status >/dev/null 2>&1; then
+    say "Open the link below, sign in to Tailscale (free) and approve this server"
+    live --profile online exec tunnel tailscale up --hostname=unicircle
+  fi
+  say "Turning on the public HTTPS address (if a link appears, open it and approve Funnel)"
+  live --profile online exec tunnel tailscale funnel --bg 80
+  local name
+  name="$(live --profile online exec -T tunnel tailscale status --json | sed -n 's/^ *"DNSName": "\(.*\)\.",*$/\1/p' | head -1 | tr -d '\r')"
+  [ -n "$name" ] || fail "Could not read the public address. Run: ./unicircle online again."
+  put APP_URL "https://$name"
+  bring_up
+  live --profile online restart tunnel >/dev/null
+  [ -f .demo.env ] && fail "The public address is on, but the demo is running. Run ./unicircle demo stop to point the app back to it."
+  printf 'EXPO_PUBLIC_API_URL=https://%s/api/v1\n' "$name" > ../mobile/.env.local
+  say "Public address: https://$name"
+  echo "The app is now set to use it (mobile/.env.local). A new address can take up to 10 minutes to work everywhere."
+}
+
+cmd_offline() { need_setup; live --profile online stop tunnel; say "The public address is off. Data is untouched."; }
+
+cmd_start() {
+  need_setup; bring_up
+  case "$(get APP_URL)" in https://*) live --profile online up -d --force-recreate tunnel;; esac
+  cmd_status
+}
+
+cmd_stop() { need_setup; live --profile live --profile online stop; say "Stopped. Data is kept. Start again with ./unicircle start"; }
+
+cmd_status() {
+  need_setup
+  live --profile live --profile online ps --format 'table {{.Service}}\t{{.Status}}'
+  local url; url="$(get APP_URL)"
+  if curl -fsS -m 15 -o /dev/null "$url/up"; then say "OK: $url answers."; else say "NOT reachable: $url"; return 1; fi
+  live exec -T app php artisan app:server-check
+}
+
+cmd_logs() { need_setup; live --profile live --profile online logs --tail=200 -f "$@"; }
+
+cmd_backup() {
+  need_setup
+  local name; name="$(live --profile live exec -T backup bash /backup.sh now | tail -1 | tr -d '\r')"
+  say "Saved: deploy/backups/$name"
+  echo "Copy it and deploy/.env to a USB stick or cloud drive now and then. A backup on the same laptop does not survive losing the laptop."
+}
+
+cmd_restore() {
+  need_setup
+  [ -f "backups/${1:-}" ] && [ -n "${1:-}" ] || { ls -1t backups 2>/dev/null || true; fail "Usage: ./unicircle restore <file name from the list>"; }
+  gzip -t "backups/$1" || fail "That backup file is damaged."
+  echo "This replaces everything in the current database with $1."
+  local answer; read -r -p "Type RESTORE to continue: " answer
+  [ "$answer" = RESTORE ] || fail "Nothing was changed."
+  cmd_backup
+  live stop app scheduler web
+  live exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE unicircle; CREATE DATABASE unicircle CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" 2>/dev/null'
+  gunzip -c "backups/$1" | live exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -uunicircle unicircle'
+  bring_up
+  say "Restored $1."
+}
+
+# Copies with demo students, next to the real server and never mixed with it.
+#   "check": used by check and load, always deleted at the end.   "demo": stays up for hands-on testing.
+COPY=check
+copy() { docker compose -p "unicircle-$COPY" --env-file ".$COPY.env" "$@"; }
+
+seed_copy() {
+  copy exec -T app php artisan migrate:fresh --seed --force
+  copy exec -T app php artisan db:seed --class=DemoSeeder --force
+}
+
+build_copy() {
+  local port="$1" url="$2" bind="$3" log="$4"
+  need_docker
+  cat > ".$COPY.env" <<ENV
+APP_TARGET='check'
+APP_ENV='staging'
+APP_KEY='base64:$(openssl rand -base64 32)'
+JWT_SECRET='$(secret 48)'
+DB_PASSWORD='$(secret 24)'
+DB_ROOT_PASSWORD='$(secret 24)'
+ML_TOKEN='$(secret 32)'
+WEB_PORT='$port'
+WEB_BIND='$bind'
+APP_URL='$url'
+LOG_LEVEL='$log'
+ENV
+  copy up -d --build --wait --wait-timeout 300 db ml
+  copy up -d --build app web
+  seed_copy
+  wait_until_up "$port" || fail "The copy did not start."
+}
+
+start_copy() {
+  COPY=check
+  trap 'copy down -v --remove-orphans >/dev/null 2>&1 || true; rm -f .check.env' EXIT
+  say "Building a separate test copy (your real data is not touched)"
+  build_copy 8099 http://localhost:8099 127.0.0.1 warning
+}
+
+wifi_address() {
+  ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null \
+    || hostname -I 2>/dev/null | awk '{print $1}' | grep . \
+    || ipconfig 2>/dev/null | tr -d '\r' | sed -n 's/.*IPv4.*: *\([0-9.]*\)$/\1/p' | grep -v '^172\.' | head -1
+}
+
+# Demo campus for the phone checklist and the usability study.
+cmd_demo() {
+  COPY=demo
+  local action="${1:-start}"; shift || true
+  case "$action" in
+    start)
+      local ip="${1:-$(wifi_address)}"
+      [ -n "$ip" ] || fail "Could not find this computer's Wi-Fi address. Run: ./unicircle demo start 192.168.x.x"
+      [ ! -f .demo.env ] || fail "The demo is already set up. Use: ./unicircle demo reset   or   ./unicircle demo stop"
+      say "Building the demo campus (the real server is not touched)"
+      build_copy 8100 "http://$ip:8100" 0.0.0.0 debug
+      printf 'EXPO_PUBLIC_API_URL=http://%s:8100/api/v1\n' "$ip" > ../mobile/.env.local
+      say "Demo campus: http://$ip:8100"
+      echo "The app now uses it (mobile/.env.local). Restart Expo: npx expo start -c"
+      echo "Accounts: 202300000, 202300001, 202300002, 202300009 @ua.edu.lb, password: password"
+      echo "Phones must be on the same Wi-Fi as this computer.";;
+    reset) [ -f .demo.env ] || fail "The demo is not running."; seed_copy; say "Demo campus reset.";;
+    artisan) [ -f .demo.env ] || fail "The demo is not running."; copy exec app php artisan "$@";;
+    logs) [ -f .demo.env ] || fail "The demo is not running."; copy logs --tail=100 app;;
+    stop)
+      [ -f .demo.env ] || fail "The demo is not running."
+      copy down -v --remove-orphans; rm -f .demo.env
+      local real=""; [ -f .env ] && real="$(get APP_URL)"
+      case "$real" in
+        https://*) printf 'EXPO_PUBLIC_API_URL=%s/api/v1\n' "$real" > ../mobile/.env.local; say "Demo removed. The app uses the real server again. Restart Expo: npx expo start -c";;
+        *) rm -f ../mobile/.env.local; say "Demo removed.";;
+      esac;;
+    *) fail "Usage: ./unicircle demo start | reset | stop | logs | artisan COMMAND";;
+  esac
+}
+
+cmd_check() {
+  start_copy
+  if copy exec -T app php artisan app:e2e --base=http://web/api/v1; then
+    say "All good. The test copy is being removed."
+  else
+    say "Some checks failed (see FAIL above). The test copy is being removed."
+    return 1
+  fi
+}
+
+# Simulated students using the app at the same time. Usage: ./unicircle load [students] [seconds]
+cmd_load() {
+  start_copy
+  copy exec -T app php artisan tinker --execute 'echo App\Models\User::whereNotNull("email_verified_at")->pluck("email")->toJson();' | grep '^\[' > .load-users.json
+  say "${1:-30} students at the same time for ${2:-60} seconds"
+  local result=0
+  docker run --rm -i --user 0 --network unicircle-check_default -e VUS="${1:-30}" -e SECONDS_LONG="${2:-60}" \
+    -v "$PWD/loadtest.js:/loadtest.js:ro" -v "$PWD/.load-users.json:/users.json:ro" grafana/k6 run --quiet /loadtest.js || result=1
+  rm -f .load-users.json
+  return "$result"
+}
+
+cmd_help() {
+  cat <<'TXT'
+./unicircle setup             first time: create the keys, build and start the server
+./unicircle email             set the email account that sends verification links
+./unicircle email-test ADDR   send a test email
+./unicircle online            turn on the public HTTPS address
+./unicircle offline           turn it off
+./unicircle start | stop      start (also after pulling new code) or stop
+./unicircle status            what is running, and is it reachable and set up correctly
+./unicircle logs [service]    live logs (app, web, ml, db, scheduler, tunnel, backup)
+./unicircle backup            save a copy of the database now (one is also made every day)
+./unicircle restore FILE      go back to a backup
+./unicircle check             run every end-to-end check on a throwaway copy
+./unicircle demo start         demo campus with test students, for phone testing (reset | stop | logs | artisan)
+./unicircle load [N] [SEC]    load test with N students at once, on a throwaway copy
+TXT
+}
+
+case "${1:-help}" in
+  setup|email|online|offline|start|stop|status|logs|backup|restore|check|load|demo|help) c="cmd_$1"; shift || true; "$c" "$@";;
+  email-test) shift; cmd_email_test "$@";;
+  *) cmd_help; exit 1;;
+esac

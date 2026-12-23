@@ -1,13 +1,13 @@
 # UniCircle: Full Test Plan
 
-**Version:** 2026-11-24 · **Covers:** PRs #1 to #8: everything built so far, including the event and project hub
+**Version:** 2026-12-23 · **Covers:** the whole app
 
 No test plan can prove software is 100% correct. This one makes sure that **every feature, every rule and every error case has been checked at least once, with evidence**, in three layers:
 
 | Layer | What it checks | How long | Who | When |
 |---|---|---|---|---|
-| **1. Automated tests** | Every API rule, permission and calculation (363 backend tests, 38 ML tests, app type-check and lint) | runs by itself | GitHub CI | Every pull request |
-| **2. End-to-end script** | All main flows over HTTP against your running server (135 checks) | ~1 minute | You, one command | After setup, after every merge, before a demo |
+| **1. Automated tests** | Every API rule, permission and calculation (377 backend tests, 38 ML tests, app type-check and lint) | runs by itself | GitHub CI | Every pull request |
+| **2. End-to-end script** | All main flows over HTTP against a throwaway copy of the real server (135 checks) | ~5 minutes | You, one command | After setup, after every merge, before a demo |
 | **3. Manual phone checklist** | What only a person can see: screens, taps, keyboard, two phones talking, offline | ~3 hours per platform | You | Once on iPhone, once on Android, then the "smoke" subset after changes |
 
 If layer 1 or 2 fails, fix that first. There is no point testing screens on a broken server.
@@ -16,54 +16,31 @@ If layer 1 or 2 fails, fix that first. There is no point testing screens on a br
 
 ## 0. Setup (once)
 
-### 0.1 Backend on your laptop
+Install Docker Desktop and Node 22 or newer. Then start the **demo campus**: a full copy of the app with test students and the AI service on, next to the real server and never mixed with it.
 
 ```sh
-cd backend
-composer install
-php artisan migrate:fresh --seed
-php artisan db:seed --class=DemoSeeder
-php artisan serve --host=0.0.0.0 --port=8000
-```
-
-`--host=0.0.0.0` is required. Without it your phone cannot reach the laptop.
-
-### 0.2 Find your laptop's address
-
-- **Mac:** System Settings → Wi-Fi → Details → IP address (for example `192.168.1.23`)
-- **Windows:** `ipconfig` → "IPv4 Address"
-
-Laptop and phones must be on the **same Wi-Fi**. University Wi-Fi often blocks phone-to-laptop traffic; a phone hotspot works.
-
-### 0.3 Mobile app
-
-In `mobile/.env`:
-
-```
-EXPO_PUBLIC_API_URL=http://192.168.1.23:8000/api/v1
-```
-
-Then:
-
-```sh
-cd mobile
+cd deploy
+./unicircle demo start        # first time: 5 to 10 minutes
+cd ../mobile
 npm install
-npx expo start
+npx expo start -c
 ```
 
-- **iPhone:** scan the QR code with the Camera app (needs Expo Go from the App Store)
-- **Android:** scan the QR code from inside Expo Go (Play Store)
-- **Browser (second student):** press `w` in the same terminal. The browser build is only for playing the second student; test real screens on the phones.
+It finds your laptop's Wi-Fi address and points the app to it. If it picks the wrong one: `./unicircle demo start 192.168.x.x`.
 
-### 0.4 AI service (for the AI cases only)
+- **iPhone:** scan the QR code with the Camera app. **Android:** scan it from inside Expo Go. Update Expo Go first (the app needs SDK 58).
+- **Second student:** press `w` in the Expo terminal and use the browser, or a second phone.
+- Phones and laptop must be on the **same Wi-Fi**. University Wi-Fi often blocks this; a phone hotspot works.
 
-```sh
-cd ml
-pip install -r requirements.txt
-python -m unicircle_ml.service
-```
+Commands below that start with `artisan` mean: `./unicircle demo artisan ...` from the `deploy` folder.
 
-In `backend/.env`: `TRUST_MODEL_ENABLED=true` and `RECOMMENDER_ENABLED=true`, then restart `php artisan serve`.
+| Need | Command |
+|---|---|
+| Clean data again | `./unicircle demo reset` |
+| Email links (they go to the log here) | `./unicircle demo logs` |
+| Stop the AI service / start it again | `docker stop unicircle-demo-ml-1` / `docker start unicircle-demo-ml-1` |
+| Stop the server / start it again | `docker stop unicircle-demo-web-1` / `docker start unicircle-demo-web-1` |
+| Finished testing: remove it and point the app back to the real server | `./unicircle demo stop` |
 
 ### 0.5 Test accounts (password for all: `password`)
 
@@ -81,7 +58,7 @@ A, B and C share the same courses. Demo times are set in Beirut time (a 2 PM wor
 Before a full pass, and whenever data gets confusing:
 
 ```sh
-php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
+./unicircle demo reset
 ```
 
 ---
@@ -89,7 +66,7 @@ php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
 ## 1. Layer 1: automated tests
 
 ```sh
-cd backend && php artisan test          # 363 tests
+cd backend && php artisan test          # 377 tests
 cd ml && python -m pytest -q            # 38 tests
 cd mobile && npm run typecheck && npx eslint .
 ```
@@ -116,18 +93,16 @@ On GitHub, every pull request runs all of this, with the backend tests on **both
 
 ## 2. Layer 2: end-to-end script
 
-With the server running (step 0.1) and the demo data seeded:
-
 ```sh
-cd backend
-php artisan app:e2e
+cd deploy
+./unicircle check
 ```
+
+It builds the real server setup as a throwaway copy, seeds it, runs every check over HTTP and deletes it.
 
 It signs in as A, B, C and U and runs 135 checks over HTTP: access and permissions, profile, interests and courses, the whole study group flow, events (post, topic filter, RSVP, full, cancel), projects (post, request, accept, full team, notification), the whole marketplace flow, a full loan from request to repayment, trust and vouches, messaging with block and report, notifications, My activity and badges, the home feed, token refresh and sign-out. It prints PASS/FAIL per check and ends with `All 135 checks passed.`
 
-Against a deployed server: `php artisan app:e2e --base=https://your-domain/api/v1`.
-
-It creates test data (groups, listings, a loan, messages). Reset (0.6) before a demo.
+It never touches the real data or the demo campus. CI runs the same command on every pull request.
 
 ---
 
@@ -148,11 +123,11 @@ It creates test data (groups, listings, a loan, messages). Reset (0.6) before a 
 | AUTH-07 | Create account → password `1234` | Refused: at least 8 characters | ☐ | ☐ |
 | AUTH-08 | Create account → email `202300000@ua.edu.lb` | Refused: email already taken | ☐ | ☐ |
 | AUTH-09 | Create account with a new `@ua.edu.lb` email (e.g. `202399999@ua.edu.lb`) | Account created and signed in; Profile shows "Verify your email" | ☐ | ☐ |
-| AUTH-10 | Profile → "Resend verification email" | Confirmation message; the link appears in `backend/storage/logs/laravel.log` (local mail goes to the log) | ☐ | ☐ |
-| AUTH-11 | Open the verification link from the log in the laptop browser, then reopen Profile on the phone | "Verify your email" box disappears | ☐ | ☐ |
-| AUTH-12 | Sign in as U (unverified), try to ask for a loan and to message someone | Both refused with a clear message; no crash | ☐ | ☐ |
+| AUTH-10 | Profile → "Resend verification email" | Confirmation message; the link appears in `./unicircle demo logs` (use the one without `&amp;` in it) | ☐ | ☐ |
+| AUTH-11 | Open the verification link from the log in the phone's browser, then go back to the app | A page says "Email verified"; the "Verify your email" box disappears by itself | ☐ | ☐ |
+| AUTH-12 | Sign in as U (unverified), open Lending, then try to post a listing | Both say "Your email address is not verified."; no crash | ☐ | ☐ |
 | AUTH-13 🔥 | Signed in as A, close the app fully (swipe away) and reopen | Still signed in, Home opens | ☐ | ☐ |
-| AUTH-14 | Stay signed in for over an hour (or run the server with `JWT_TTL=1` and wait 2 minutes), then open Messages | Still signed in, data loads (the app renews the session by itself) | ☐ | ☐ |
+| AUTH-14 | Stay signed in for over an hour (leave the app closed meanwhile), then open Messages | Still signed in, data loads (the app renews the session by itself) | ☐ | ☐ |
 | AUTH-15 🔥 | Profile → Sign out | Back to sign-in; reopening the app stays signed out | ☐ | ☐ |
 
 ### 3.2 Profile and courses (PROF)
@@ -178,7 +153,7 @@ It creates test data (groups, listings, a loan, messages). Reset (0.6) before a 
 | HOME-03 | Tap a group card, then back; tap a listing card, then back | Opens the right detail screen each time | ☐ | ☐ |
 | HOME-04 | Tap "See all" on each section | Opens Campus on Study groups / Events / Projects, or the Marketplace tab | ☐ | ☐ |
 | HOME-05 | Sign in with a brand-new account that has no courses | "Nothing to suggest yet" + "Add my courses" button that opens My courses | ☐ | ☐ |
-| HOME-06 | With the AI service running (0.4) | Greeting says "Picked for you from your courses, interests and the people you study with."; A's events are mostly Tech and Career, A's projects need Laravel | ☐ | ☐ |
+| HOME-06 | With the AI service running (it is on by default) | Greeting says "Picked for you from your courses, interests and the people you study with."; A's events are mostly Tech and Career, A's projects need Laravel | ☐ | ☐ |
 | HOME-07 | Stop the AI service, pull Home again | Still works; greeting says "Study groups, items, events and projects for your courses and interests." | ☐ | ☐ |
 
 ### 3.4 Campus tab: study groups (GRP)
@@ -212,12 +187,12 @@ The tab is now called **Campus**, with a switcher at the top: Study groups / Eve
 | EVT-06 | As C, open the full event | Button "Event is full", disabled | ☐ | ☐ |
 | EVT-07 | As B → "I can't go anymore" | Back to 1/2 going | ☐ | ☐ |
 | EVT-08 | As C, check there is no cancel option on A's event | Only "I'm going" | ☐ | ☐ |
-| EVT-09 | Reminder: with B going to an event tomorrow, run `php artisan events:remind` twice | B gets exactly one "… is coming up" notification; tapping it opens the event | ☐ | ☐ |
+| EVT-09 | Reminder: with B going to an event tomorrow, run `./unicircle demo artisan events:remind` twice | B gets exactly one "… is coming up" notification; tapping it opens the event | ☐ | ☐ |
 | EVT-10 | As A → Cancel this event | Gone from every list; B gets "… was cancelled" | ☐ | ☐ |
 | EVT-11 | Events that already started | Never in For you or All; opening one shows "This event has started" | ☐ | ☐ |
 | EVT-12 | As A, open your event → Edit event → change the title, move it a day later, set 3 hours → Save changes | Back on the event with the new title and time, "… to …" 3 hours apart. Attendees stay | ☐ | ☐ |
 | EVT-13 | Edit event with max people below the students going | Refused under "Max people" | ☐ | ☐ |
-| EVT-14 | Reminder after a reschedule: B going to an event tomorrow, run `php artisan events:remind`, move the event 2 hours later, run it again | B gets a second "… is coming up" with the new time | ☐ | ☐ |
+| EVT-14 | Reminder after a reschedule: B going to an event tomorrow, run `./unicircle demo artisan events:remind`, move the event 2 hours later, run it again | B gets a second "… is coming up" with the new time | ☐ | ☐ |
 | EVT-15 | Tap an old notification of an event that was cancelled since | "This was removed or no longer exists.", no technical text | ☐ | ☐ |
 
 ### 3.6 Campus tab: projects (PRJ)
@@ -282,20 +257,20 @@ Tier limits: Restricted $0, Basic $20, Trusted $100. A starts at Basic.
 | LOAN-18 | Due-soon reminder: set an active loan's due date to 2 days from now, run the job twice | Exactly **one** "due soon" notification | ☐ | ☐ |
 | LOAN-19 | Default: make an overdue loan 15 days late, run the job | Status "Defaulted"; trust drops by 150 more | ☐ | ☐ |
 
-Time-travel commands (laptop, in `backend/`; replace `ID` with the loan id from the app URL or the Lending list):
+Time-travel commands (laptop, in `deploy/`; replace `ID` with the loan id from the app URL or the Lending list):
 
 ```sh
 # LOAN-17: make it overdue
-php artisan tinker --execute 'App\Models\Loan::find(ID)->forceFill(["due_date" => now()->subDay()->toDateString()])->save();'
-php artisan loans:process-due
+./unicircle demo artisan tinker --execute 'App\Models\Loan::find(ID)->forceFill(["due_date" => now()->subDay()->toDateString()])->save();'
+./unicircle demo artisan loans:process-due
 
 # LOAN-18: due in 2 days
-php artisan tinker --execute 'App\Models\Loan::find(ID)->forceFill(["due_date" => now()->addDays(2)->toDateString()])->save();'
-php artisan loans:process-due && php artisan loans:process-due
+./unicircle demo artisan tinker --execute 'App\Models\Loan::find(ID)->forceFill(["due_date" => now()->addDays(2)->toDateString()])->save();'
+./unicircle demo artisan loans:process-due && ./unicircle demo artisan loans:process-due
 
 # LOAN-19: 15 days late
-php artisan tinker --execute 'App\Models\Loan::find(ID)->forceFill(["due_date" => now()->subDays(15)->toDateString()])->save();'
-php artisan loans:process-due
+./unicircle demo artisan tinker --execute 'App\Models\Loan::find(ID)->forceFill(["due_date" => now()->subDays(15)->toDateString()])->save();'
+./unicircle demo artisan loans:process-due
 ```
 
 ### 3.9 Trust score and anti-collusion (TRUST)
@@ -310,12 +285,12 @@ php artisan loans:process-due
 | TRUST-06 | Open your own profile from a link | No vouch button for yourself | ☐ | ☐ |
 | TRUST-07 | Circular lending: B lends to A (full loan, LOAN-05 to 13), then A lends to B (same steps the other way) | Both trust cards show "Loans went back and forth within a small circle…"; neither can reach Trusted | ☐ | ☐ |
 | TRUST-08 | Fair loan (counts): do a full loan, then before the last repayment confirmation run the command below, then confirm | Repayment points **go up** this time (more than 48 hours between handover and repayment) | ☐ | ☐ |
-| TRUST-09 | AI on (0.4): open the trust card | No change for a normal student; if the AI lowers a limit, the message "Our risk check expects a higher chance…" appears and the Ask-for-a-loan screen shows the lower limit | ☐ | ☐ |
+| TRUST-09 | AI on (default): open the trust card | No change for a normal student; if the AI lowers a limit, the message "Our risk check expects a higher chance…" appears and the Ask-for-a-loan screen shows the lower limit | ☐ | ☐ |
 | TRUST-10 | AI service stopped | Trust card and loans still work (rules only) | ☐ | ☐ |
 
 ```sh
 # TRUST-08: pretend the cash was handed over 3 days ago
-php artisan tinker --execute 'App\Models\Loan::find(ID)->forceFill(["activated_at" => now()->subDays(3)])->save();'
+./unicircle demo artisan tinker --execute 'App\Models\Loan::find(ID)->forceFill(["activated_at" => now()->subDays(3)])->save();'
 ```
 
 ### 3.10 Messaging (MSG)
@@ -346,12 +321,12 @@ Use two devices: A on the phone, B on the second phone or the browser.
 
 ```sh
 # MSG-16: unblock (A unblocks everyone)
-php artisan tinker --execute 'App\Models\Block::where("blocker_id", App\Models\User::firstWhere("email","202300000@ua.edu.lb")->id)->delete();'
+./unicircle demo artisan tinker --execute 'App\Models\Block::where("blocker_id", App\Models\User::firstWhere("email","202300000@ua.edu.lb")->id)->delete();'
 # MSG-17: get a demo student X to report, and sign in as them (password: password)
-php artisan tinker --execute 'echo App\Models\User::where("email","not like","2023000%")->first()->email;'
+./unicircle demo artisan tinker --execute 'echo App\Models\User::where("email","not like","2023000%")->first()->email;'
 # MSG-17: see open reports, then lift X's restriction (marks their reports reviewed)
-php artisan reports:review
-php artisan reports:review X_EMAIL
+./unicircle demo artisan reports:review
+./unicircle demo artisan reports:review X_EMAIL
 ```
 
 ### 3.11 Notifications (NOTIF)
@@ -375,7 +350,7 @@ php artisan reports:review X_EMAIL
 | DASH-03 🔥 | As A, join a study group with room, then open the bell | "You earned a badge: Study buddy"; tapping it opens My activity with "2 of 9 earned" | ☐ | ☐ |
 | DASH-04 | As B, open A's profile | A "Badges" card with only A's earned badges | ☐ | ☐ |
 | DASH-05 | Sell an item as B to C (first sale for B) | B gets "You earned a badge: First sale" right away | ☐ | ☐ |
-| DASH-06 | Event goer: as C, be going to an event 1 hour from now that is C's third; wait until it starts and run `php artisan badges:award` | C gets "Event goer" (this one is checked hourly, after the event starts) | ☐ | ☐ |
+| DASH-06 | Event goer: as C, be going to an event 1 hour from now that is C's third; wait until it starts and run `./unicircle demo artisan badges:award` | C gets "Event goer" (this one is checked hourly, after the event starts) | ☐ | ☐ |
 | DASH-07 | Badges never touch the score: note A's trust score, earn a badge, look again | Same score | ☐ | ☐ |
 | DASH-08 | Smallest phone (iPhone SE size) | Badge tiles wrap, no cut text, bar labels readable | ☐ | ☐ |
 | DASH-09 🔥 | Marketplace → Browse; open a listing whose card shows "First sale" | The badge pill is on the card and under "Sold by"; sellers with no marketplace badge show none | ☐ | ☐ |
@@ -388,8 +363,8 @@ php artisan reports:review X_EMAIL
 |---|---|---|---|---|
 | ROB-01 🔥 | Airplane mode, then open any tab or send a message | "Cannot reach the server. Check your connection and the API address." No crash, no blank screen | ☐ | ☐ |
 | ROB-02 | Turn the network back on, pull to refresh | Data loads again | ☐ | ☐ |
-| ROB-03 | Stop `php artisan serve`, use the app | Same friendly "Cannot reach the server" message | ☐ | ☐ |
-| ROB-04 | Break the database (stop MySQL), sign in | "Something went wrong on our side…", **never** an SQL error on screen | ☐ | ☐ |
+| ROB-03 | Stop the server (section 0), use the app | Same friendly "Cannot reach the server" message | ☐ | ☐ |
+| ROB-04 | Break the database (`docker stop unicircle-demo-db-1`), sign in; start it again after | "Something went wrong on our side…", **never** an SQL error on screen | ☐ | ☐ |
 | ROB-05 | App in the background for 5 minutes, then back | Returns to the same screen; data refreshes; open chat resumes polling | ☐ | ☐ |
 | ROB-06 | Android only: hardware back button on every screen | Goes back one screen; on Home it leaves the app | n/a | ☐ |
 | ROB-07 | Phone text size set to the largest (Settings → Display) | Text grows, nothing overlaps or gets cut in a way that hides buttons | ☐ | ☐ |
@@ -400,19 +375,22 @@ php artisan reports:review X_EMAIL
 
 ---
 
-## 4. Before the demo or deployment (DEPLOY)
+## 4. The real server (DEPLOY)
 
-| ID | Check | Expected | ☐ |
+Follow `docs/DEPLOYMENT.md` first. Use real `@ua.edu.lb` accounts (yours and Ahmad's), there are no test accounts here.
+
+| ID | Do | Expected | ☐ |
 |---|---|---|---|
-| DEPLOY-01 | `backend/.env` on the server: `APP_ENV=production`, `APP_DEBUG=false` | Errors never show code or SQL | ☐ |
-| DEPLOY-02 | HTTPS on the API URL (padlock in the browser) | Required for the "encrypted in transit" claim to the supervisor | ☐ |
-| DEPLOY-03 | `CACHE_STORE` is `database` or `redis`, **never** `array` | With `array`, signed-out tokens keep working | ☐ |
-| DEPLOY-04 | `APP_KEY` and `JWT_SECRET` are set and backed up | Changing `APP_KEY` makes every stored message unreadable | ☐ |
-| DEPLOY-05 | Scheduler: cron `* * * * * php /path/artisan schedule:run` | Overdue loans, reminders and the nightly trust recalculation happen by themselves | ☐ |
-| DEPLOY-06 | Mail configured (not `log`) | Verification emails arrive | ☐ |
-| DEPLOY-07 | `php artisan app:e2e --base=https://…/api/v1` | All checks pass | ☐ |
-| DEPLOY-08 | ML service running with `ML_SERVICE_TOKEN` set and the same value as `TRUST_MODEL_TOKEN` in Laravel | AI on, protected | ☐ |
-| DEPLOY-09 | ML results reproduce: `python -m unicircle_ml.train` and `python -m unicircle_ml.rec_train` | Numbers match `ml/reports/RESULTS.md` and `RECOMMENDER.md` | ☐ |
+| DEPLOY-01 | `./unicircle status` | Every line says PASS | ☐ |
+| DEPLOY-02 | Phone on 4G, Wi-Fi off: open the public address in the browser | Padlock, and a UniCircle page | ☐ |
+| DEPLOY-03 | Create your account in the app | The email arrives within a minute (check spam) | ☐ |
+| DEPLOY-04 | Tap the link in the email, go back to the app | "Email verified" page; the box in Profile disappears | ☐ |
+| DEPLOY-05 | You and Ahmad: message each other, then a $5 loan up to "Active" | Works between two phones on different networks | ☐ |
+| DEPLOY-06 | Repay that loan after more than 48 hours | Repaid, and the borrower's score goes up | ☐ |
+| DEPLOY-07 | Restart the laptop, wait 2 minutes after Docker starts | `./unicircle status` passes and the app works, with nothing else typed | ☐ |
+| DEPLOY-08 | `./unicircle backup`, copy the file and `deploy/.env` to a USB stick | Both files are on it | ☐ |
+| DEPLOY-09 | Android: install the APK from the EAS build | Own icon, opens without Expo, signs in | ☐ |
+| DEPLOY-10 | `./unicircle load 30 60` | Every line has a ✓ | ☐ |
 
 ---
 
@@ -440,7 +418,7 @@ Fix blockers and majors before the usability study. Retest the failed ID and its
 | Layer | Result | Date | By |
 |---|---|---|---|
 | 1. Automated (CI green on the last PR) | | | |
-| 2. `php artisan app:e2e` (135/135) | | | |
+| 2. `./unicircle check` (135/135) | | | |
 | 3. Manual, iPhone (all IDs ticked) | | | |
 | 3. Manual, Android (all IDs ticked) | | | |
 | 4. Deployment checklist | | | |
@@ -484,3 +462,15 @@ Fix blockers and majors before the usability study. Retest the failed ID and its
 | Demo times showed 2 hours late on a Lebanese phone | Cosmetic | `DemoSeeder` sets clock times in Beirut time |
 | An unknown topic filter returned everything | Cosmetic | Refused with 422 on events and projects; 2 tests |
 | "Marketplace" tab label cut to "Marketpl…" on a 320 pt phone | Cosmetic | Smaller tab labels below 360 pt wide |
+
+## 9. Bugs found while finishing (December 2026, fixed)
+
+| Bug | Severity | Fix |
+|---|---|---|
+| After signing in, Home could show a spinner forever (after the move to Expo SDK 58) | Blocker | Own hook `useScreenFocus` that reads the current state instead of waiting for an event |
+| An installed app could have crashed: a font package was missing, which Expo Go hides | Major | Package added, `expo-doctor` is clean |
+| Profile still asked to verify the email after it was verified, until a restart | Minor | It checks again when the student comes back to the app |
+| The email link showed raw JSON | Minor | A proper page, also for expired links |
+| Tab names lost their lower edge ("Lending") | Cosmetic | Label height fixed |
+
+The security problems are in `docs/SECURITY.md`.

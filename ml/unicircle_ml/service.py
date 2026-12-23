@@ -16,10 +16,13 @@ Response:
      "assessments": [{"amount": 20, "p_default": 0.07, "allowed": true}, ...]}
 
 Set ML_SERVICE_TOKEN to require "Authorization: Bearer <token>".
+
+On a real server it runs under gunicorn (see deploy/ml.Dockerfile), never with the command above.
 """
 
 from __future__ import annotations
 
+import hmac
 import os
 from pathlib import Path
 
@@ -35,10 +38,13 @@ MODELS = Path(__file__).resolve().parent.parent / "models"
 DEFAULT_MODEL = MODELS / "trust_model.joblib"
 DEFAULT_RECOMMENDER = MODELS / "recommender.joblib"
 MAX_CANDIDATES = 500
+MAX_AMOUNTS = 20
+MAX_BODY_BYTES = 4 * 1024 * 1024
 
 
 def create_app(model_path: Path | str | None = None, token: str | None = None, recommender_path: Path | str | None = None) -> Flask:
     app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = MAX_BODY_BYTES
     bundle = joblib.load(model_path or os.environ.get("TRUST_MODEL_PATH", DEFAULT_MODEL))
     model, features, version, threshold = bundle["model"], bundle["features"], bundle["version"], bundle["threshold"]
     recommender = joblib.load(recommender_path or os.environ.get("RECOMMENDER_PATH", DEFAULT_RECOMMENDER))
@@ -46,7 +52,9 @@ def create_app(model_path: Path | str | None = None, token: str | None = None, r
 
     @app.before_request
     def check_token():
-        if token and request.endpoint != "health" and request.headers.get("Authorization") != f"Bearer {token}":
+        sent = request.headers.get("Authorization", "").encode()
+        # compare_digest takes the same time for any wrong token, so it cannot be guessed letter by letter.
+        if token and request.endpoint != "health" and not hmac.compare_digest(sent, f"Bearer {token}".encode()):
             abort(401)
 
     @app.get("/health")
@@ -57,7 +65,7 @@ def create_app(model_path: Path | str | None = None, token: str | None = None, r
     def assess():
         body = request.get_json(silent=True) or {}
         amounts = body.get("amounts") or [20]
-        if not isinstance(body.get("history"), dict) or not all(isinstance(a, (int, float)) and 0 < a <= 1000 for a in amounts):
+        if not isinstance(body.get("history"), dict) or not isinstance(amounts, list) or len(amounts) > MAX_AMOUNTS or not all(isinstance(a, (int, float)) and 0 < a <= 1000 for a in amounts):
             return jsonify(error="Send a history object and amounts between 0 and 1000."), 422
 
         try:

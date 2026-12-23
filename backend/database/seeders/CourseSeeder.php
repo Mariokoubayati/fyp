@@ -4,36 +4,27 @@ namespace Database\Seeders;
 
 use App\Models\Course;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class CourseSeeder extends Seeder
 {
     /**
-     * Seed a starter catalogue so study groups have courses to attach to.
+     * Load the course catalogue from database/data/courses.csv.
      *
-     * Codes are placeholders; replace them with the real catalogue later.
+     * The codes and names come from the Antonine University program pages (B.T. in Computer Science and
+     * B.E. in Computer and Communications Engineering, ua.edu.lb). To add another program, add its rows
+     * to the file and run this again: existing courses are updated, none are removed.
      */
     public function run(): void
     {
-        $courses = [
-            ['code' => 'CSC-101', 'name' => 'Introduction to Programming'],
-            ['code' => 'CSC-201', 'name' => 'Data Structures'],
-            ['code' => 'CSC-202', 'name' => 'Object-Oriented Programming'],
-            ['code' => 'CSC-301', 'name' => 'Database Systems'],
-            ['code' => 'CSC-302', 'name' => 'Operating Systems'],
-            ['code' => 'CSC-303', 'name' => 'Computer Networks'],
-            ['code' => 'CSC-401', 'name' => 'Software Engineering'],
-            ['code' => 'CSC-402', 'name' => 'Artificial Intelligence'],
-            ['code' => 'MTH-101', 'name' => 'Calculus I'],
-            ['code' => 'MTH-102', 'name' => 'Calculus II'],
-            ['code' => 'MTH-201', 'name' => 'Discrete Mathematics'],
-            ['code' => 'MTH-301', 'name' => 'Linear Algebra'],
-            ['code' => 'STA-201', 'name' => 'Probability and Statistics'],
-            ['code' => 'ENG-101', 'name' => 'Academic Writing'],
-            ['code' => 'BUS-101', 'name' => 'Principles of Management'],
-        ];
+        $file = fopen(database_path('data/courses.csv'), 'r') ?: throw new RuntimeException('database/data/courses.csv is missing.');
+        fgetcsv($file, escape: '');
 
-        foreach ($courses as $course) {
-            Course::updateOrCreate(['code' => $course['code']], $course);
+        while (($row = fgetcsv($file, escape: '')) !== false) {
+            [$code, $name] = $row;
+            Course::updateOrCreate(['code' => $code], ['name' => $name]);
         }
+
+        fclose($file);
     }
 }

@@ -1,0 +1,5 @@
+.env
+.check.env
+backups/
+.load-users.json
+.demo.env

@@ -18,4 +18,16 @@ return [
         explode(',', (string) env('UNICIRCLE_EMAIL_DOMAINS', 'ua.edu.lb')),
     ))),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Unverified Accounts
+    |--------------------------------------------------------------------------
+    |
+    | Accounts whose email is never confirmed are removed after this many days,
+    | so nobody can block a real student by signing up with their address.
+    |
+    */
+
+    'unverified_days' => 7,
+
 ];

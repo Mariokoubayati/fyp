@@ -1,9 +1,9 @@
 """Behavior features for the AI trust model.
 
 Every feature is computed only from what is known at `history.now`, so a model
-trained on past loans never sees the future. The backend computes the exact
-same features in PHP (App\\Services\\Trust\\TrustFeatureExtractor); the parity
-fixture in tests/fixtures keeps the two in line.
+trained on past loans never sees the future. The backend sends the raw history
+(App\\Services\\Trust\\TrustHistoryBuilder) and only this file turns it into features,
+so training and the live app can never compute them differently.
 """
 
 from __future__ import annotations
