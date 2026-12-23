@@ -106,6 +106,7 @@ cmd_online() {
   put APP_URL "https://$name"
   bring_up
   live --profile online restart tunnel >/dev/null
+  [ -f .demo.env ] && fail "The public address is on, but the demo is running. Run ./unicircle demo stop to point the app back to it."
   printf 'EXPO_PUBLIC_API_URL=https://%s/api/v1\n' "$name" > ../mobile/.env.local
   say "Public address: https://$name"
   echo "The app is now set to use it (mobile/.env.local). A new address can take up to 10 minutes to work everywhere."
@@ -153,12 +154,20 @@ cmd_restore() {
   say "Restored $1."
 }
 
-# A separate, throwaway copy with demo students. It is always deleted at the end.
-copy() { docker compose -p unicircle-check --env-file .check.env "$@"; }
+# Copies with demo students, next to the real server and never mixed with it.
+#   "check": used by check and load, always deleted at the end.   "demo": stays up for hands-on testing.
+COPY=check
+copy() { docker compose -p "unicircle-$COPY" --env-file ".$COPY.env" "$@"; }
 
-start_copy() {
+seed_copy() {
+  copy exec -T app php artisan migrate:fresh --seed --force
+  copy exec -T app php artisan db:seed --class=DemoSeeder --force
+}
+
+build_copy() {
+  local port="$1" url="$2" bind="$3" log="$4"
   need_docker
-  cat > .check.env <<ENV
+  cat > ".$COPY.env" <<ENV
 APP_TARGET='check'
 APP_ENV='staging'
 APP_KEY='base64:$(openssl rand -base64 32)'
@@ -166,16 +175,59 @@ JWT_SECRET='$(secret 48)'
 DB_PASSWORD='$(secret 24)'
 DB_ROOT_PASSWORD='$(secret 24)'
 ML_TOKEN='$(secret 32)'
-WEB_PORT='8099'
-APP_URL='http://localhost:8099'
+WEB_PORT='$port'
+WEB_BIND='$bind'
+APP_URL='$url'
+LOG_LEVEL='$log'
 ENV
-  trap 'copy down -v --remove-orphans >/dev/null 2>&1 || true; rm -f .check.env' EXIT
-  say "Building a separate test copy (your real data is not touched)"
   copy up -d --build --wait --wait-timeout 300 db ml
   copy up -d --build app web
-  copy exec -T app php artisan migrate:fresh --seed --force
-  copy exec -T app php artisan db:seed --class=DemoSeeder --force
-  wait_until_up 8099 || fail "The test copy did not start."
+  seed_copy
+  wait_until_up "$port" || fail "The copy did not start."
+}
+
+start_copy() {
+  COPY=check
+  trap 'copy down -v --remove-orphans >/dev/null 2>&1 || true; rm -f .check.env' EXIT
+  say "Building a separate test copy (your real data is not touched)"
+  build_copy 8099 http://localhost:8099 127.0.0.1 warning
+}
+
+wifi_address() {
+  ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null \
+    || hostname -I 2>/dev/null | awk '{print $1}' | grep . \
+    || ipconfig 2>/dev/null | tr -d '\r' | sed -n 's/.*IPv4.*: *\([0-9.]*\)$/\1/p' | grep -v '^172\.' | head -1
+}
+
+# Demo campus for the phone checklist and the usability study.
+cmd_demo() {
+  COPY=demo
+  local action="${1:-start}"; shift || true
+  case "$action" in
+    start)
+      local ip="${1:-$(wifi_address)}"
+      [ -n "$ip" ] || fail "Could not find this computer's Wi-Fi address. Run: ./unicircle demo start 192.168.x.x"
+      [ ! -f .demo.env ] || fail "The demo is already set up. Use: ./unicircle demo reset   or   ./unicircle demo stop"
+      say "Building the demo campus (the real server is not touched)"
+      build_copy 8100 "http://$ip:8100" 0.0.0.0 debug
+      printf 'EXPO_PUBLIC_API_URL=http://%s:8100/api/v1\n' "$ip" > ../mobile/.env.local
+      say "Demo campus: http://$ip:8100"
+      echo "The app now uses it (mobile/.env.local). Restart Expo: npx expo start -c"
+      echo "Accounts: 202300000, 202300001, 202300002, 202300009 @ua.edu.lb, password: password"
+      echo "Phones must be on the same Wi-Fi as this computer.";;
+    reset) [ -f .demo.env ] || fail "The demo is not running."; seed_copy; say "Demo campus reset.";;
+    artisan) [ -f .demo.env ] || fail "The demo is not running."; copy exec app php artisan "$@";;
+    logs) [ -f .demo.env ] || fail "The demo is not running."; copy logs --tail=100 app;;
+    stop)
+      [ -f .demo.env ] || fail "The demo is not running."
+      copy down -v --remove-orphans; rm -f .demo.env
+      local real=""; [ -f .env ] && real="$(get APP_URL)"
+      case "$real" in
+        https://*) printf 'EXPO_PUBLIC_API_URL=%s/api/v1\n' "$real" > ../mobile/.env.local; say "Demo removed. The app uses the real server again. Restart Expo: npx expo start -c";;
+        *) rm -f ../mobile/.env.local; say "Demo removed.";;
+      esac;;
+    *) fail "Usage: ./unicircle demo start | reset | stop | logs | artisan COMMAND";;
+  esac
 }
 
 cmd_check() {
@@ -213,12 +265,13 @@ cmd_help() {
 ./unicircle backup            save a copy of the database now (one is also made every day)
 ./unicircle restore FILE      go back to a backup
 ./unicircle check             run every end-to-end check on a throwaway copy
+./unicircle demo start         demo campus with test students, for phone testing (reset | stop | logs | artisan)
 ./unicircle load [N] [SEC]    load test with N students at once, on a throwaway copy
 TXT
 }
 
 case "${1:-help}" in
-  setup|email|online|offline|start|stop|status|logs|backup|restore|check|load|help) c="cmd_$1"; shift || true; "$c" "$@";;
+  setup|email|online|offline|start|stop|status|logs|backup|restore|check|load|demo|help) c="cmd_$1"; shift || true; "$c" "$@";;
   email-test) shift; cmd_email_test "$@";;
   *) cmd_help; exit 1;;
 esac
