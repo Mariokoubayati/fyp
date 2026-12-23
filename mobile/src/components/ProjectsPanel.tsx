@@ -1,10 +1,11 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { getErrorMessage } from '../api/errors';
 import { fetchProjects, ProjectFilter } from '../api/projects';
 import { CampusTag, Project } from '../api/types';
+import { useScreenFocus } from '../hooks/useScreenFocus';
 import { colors, spacing, typography } from '../theme';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
@@ -35,7 +36,7 @@ export function ProjectsPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       let active = true;
       setError(null);

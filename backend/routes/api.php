@@ -77,7 +77,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::post('login', LoginController::class)->middleware('throttle:login')->name('login');
 
         Route::get('email/verify/{id}/{hash}', VerifyEmailController::class)
-            ->middleware(['signed', 'throttle:6,1'])
+            ->middleware(['signed', 'throttle:30,1'])
             ->name('verification.verify');
 
         // Outside the auth middleware on purpose: an expired token must still be refreshable
@@ -92,7 +92,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         });
     });
 
-    Route::middleware('auth:api')->group(function (): void {
+    Route::middleware(['auth:api', 'throttle:api'])->group(function (): void {
         Route::get('me', CurrentUserController::class)->name('me');
         Route::patch('me', UpdateProfileController::class)->name('me.update');
 
@@ -104,9 +104,14 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
         Route::get('me/trust', MyTrustController::class)->name('me.trust');
         Route::get('me/activity', MyActivityController::class)->name('me.activity');
-        Route::get('users', UserSearchController::class)->name('users.search');
-        Route::get('users/{user}', StudentProfileController::class)->name('users.show');
-        Route::get('users/{user}/trust', UserTrustController::class)->name('users.trust');
+
+        // Other students' profiles, trust scores and loans are only for students who proved they are one.
+        Route::middleware('verified')->group(function (): void {
+            Route::get('users', UserSearchController::class)->name('users.search');
+            Route::get('users/{user}', StudentProfileController::class)->name('users.show');
+            Route::get('users/{user}/trust', UserTrustController::class)->name('users.trust');
+        });
+
         Route::put('users/{user}/vouch', VouchStoreController::class)->middleware('verified')->name('users.vouch.store');
         Route::delete('users/{user}/vouch', VouchDestroyController::class)->name('users.vouch.destroy');
         Route::get('courses', CourseIndexController::class)->name('courses.index');
@@ -127,13 +132,13 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         });
 
         Route::prefix('loans')->name('loans.')->group(function (): void {
-            Route::get('/', LoanIndexController::class)->name('index');
-            Route::get('{loan}', LoanShowController::class)->name('show');
             Route::post('{loan}/confirm-handover', LoanConfirmHandoverController::class)->name('confirm-handover');
             Route::post('{loan}/confirm-repayment', LoanConfirmRepaymentController::class)->name('confirm-repayment');
             Route::post('{loan}/cancel', LoanCancelController::class)->name('cancel');
 
             Route::middleware('verified')->group(function (): void {
+                Route::get('/', LoanIndexController::class)->name('index');
+                Route::get('{loan}', LoanShowController::class)->name('show');
                 Route::post('/', LoanStoreController::class)->name('store');
                 Route::post('{loan}/accept', LoanAcceptController::class)->name('accept');
             });
@@ -145,7 +150,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::patch('{listing}', ListingUpdateController::class)->name('update');
             Route::delete('{listing}', ListingDestroyController::class)->name('destroy');
             Route::post('{listing}/sold', ListingMarkSoldController::class)->name('sold');
-            Route::post('{listing}/rating', ListingRatingStoreController::class)->name('rating.store');
+            Route::post('{listing}/rating', ListingRatingStoreController::class)->middleware('verified')->name('rating.store');
 
             Route::post('/', ListingStoreController::class)->middleware('verified')->name('store');
         });

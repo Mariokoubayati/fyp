@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { Card } from '@/components/Card';
 import { Loading } from '@/components/Loading';
 import { Screen } from '@/components/Screen';
 import { TagList } from '@/components/TagList';
+import { useScreenFocus } from '@/hooks/useScreenFocus';
 import { formatDateTime } from '@/lib/format';
 import { colors, spacing, typography } from '@/theme';
 
@@ -22,7 +23,7 @@ export default function EventDetail() {
   const [error, setError] = useState<string | null>(null);
 
   // Reload on focus, so coming back from "Edit" shows the changes.
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       fetchEvent(eventId)
         .then(setEvent)

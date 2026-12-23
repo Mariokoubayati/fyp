@@ -19,7 +19,8 @@ class RegisterController extends Controller
     {
         $user = User::create($request->validated());
 
-        event(new Registered($user));
+        // A mail server problem must not fail the sign-up: the account exists, and the app offers "Resend".
+        rescue(fn () => event(new Registered($user)));
 
         $token = Auth::guard('api')->login($user);
 

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs when an app container starts: cache the settings (they come from deploy/.env), then start.
+set -e
+cd /app
+php artisan package:discover --ansi >/dev/null
+php artisan config:cache >/dev/null
+php artisan route:cache >/dev/null
+php artisan view:cache >/dev/null
+chown -R www-data:www-data storage bootstrap/cache
+exec "$@"

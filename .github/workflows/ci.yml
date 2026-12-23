@@ -111,3 +111,14 @@ jobs:
 
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
+
+  server:
+    name: Production build and end-to-end check
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same command used before a release: builds the real server, seeds a throwaway copy,
+      # runs every end-to-end check with the AI service on, and removes it.
+      - run: ./deploy/unicircle check

@@ -10,7 +10,7 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 
 function tabIcon(focused: IconName, idle: IconName) {
   return function TabIcon({ focused: isFocused, color, size }: { focused: boolean; color: ColorValue; size: number }) {
-    return <Ionicons name={isFocused ? focused : idle} size={size} color={color} />;
+    return <Ionicons name={isFocused ? focused : idle} size={size} color={color as string} />;
   };
 }
 
@@ -23,7 +23,9 @@ export default function TabsLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: width < 360 ? { fontSize: 9 } : undefined,
+        // The label may not shrink, or letters like the g in "Lending" lose their tail.
+        tabBarLabelStyle: { flexShrink: 0, lineHeight: 13, fontSize: width < 360 ? 9 : 10 },
+        tabBarItemStyle: { paddingVertical: 2 },
       }}
     >
       <Tabs.Screen

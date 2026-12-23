@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/api/errors';
 import { AppNotification, fetchNotifications, markNotificationsRead } from '@/api/messaging';
 import { EmptyState } from '@/components/EmptyState';
 import { Loading } from '@/components/Loading';
+import { useScreenFocus } from '@/hooks/useScreenFocus';
 import { formatDateTime } from '@/lib/format';
 import { colors, radius, spacing, typography } from '@/theme';
 
@@ -64,7 +65,7 @@ export default function Notifications() {
   const [error, setError] = useState<string | null>(null);
 
   // Opening the list counts as seeing everything in it.
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       let active = true;
       fetchNotifications()
@@ -90,7 +91,7 @@ export default function Notifications() {
       contentContainerStyle={styles.content}
       data={items ?? []}
       keyExtractor={(n) => n.id}
-      ListHeaderComponent={error ? <Text style={styles.error}>{error}</Text> : null}
+      ListHeaderComponent={error ? <Text style={styles.error}>{error}</Text> : undefined}
       ListEmptyComponent={
         <EmptyState icon="notifications-outline" title="Nothing new" message="Messages, loan updates, event reminders and project requests will show up here." />
       }

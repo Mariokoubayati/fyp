@@ -26,6 +26,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * A realistic campus for demos, device testing and the usability study.
@@ -46,6 +47,22 @@ use Illuminate\Support\Facades\DB;
 class DemoSeeder extends Seeder
 {
     private const STUDENTS = 40;
+
+    /**
+     * The part of the real catalogue the demo campus uses, by major. The order matters: it keeps
+     * every reset identical.
+     *
+     * @var array<string, list<string>>
+     */
+    private const COURSES = [
+        'Computer Science' => [
+            'PROG121', 'PROG123', 'PROG221', 'DBMG125', 'SYST121', 'NETW228', 'SOFT301', 'PROG224',
+            'MATH204', 'MATH212', 'MATH103', 'MATH104',
+        ],
+        'Business' => ['MATH322', 'ECON122'],
+    ];
+
+    private const SHARED_COURSE = 'WCEN102';
 
     /**
      * @var array<string, list<string>>
@@ -123,6 +140,11 @@ class DemoSeeder extends Seeder
 
     public function run(TrustService $trust, BadgeService $badges): void
     {
+        // Every demo account has the password "password", so they must never reach a real server.
+        if (app()->isProduction()) {
+            throw new RuntimeException('Demo data is not allowed on a production server.');
+        }
+
         // Demo students earn their badges quietly: nobody starts with a bell full of "You earned…".
         BadgeService::quietly(function () use ($trust, $badges): void {
             $this->campus($trust);
@@ -137,12 +159,13 @@ class DemoSeeder extends Seeder
         fake()->seed(2026);
 
         $this->call(CourseSeeder::class);
-        $courses = Course::all();
+        $order = [...self::COURSES['Computer Science'], 'MATH322', self::SHARED_COURSE, 'ECON122'];
+        $courses = Course::whereIn('code', $order)->get()->sortBy(fn (Course $course): int => (int) array_search($course->code, $order, true))->values();
 
         $demo = User::firstWhere('email', '202300000@ua.edu.lb')
             ?? User::factory()->create(['name' => 'Test User', 'email' => '202300000@ua.edu.lb']);
         $demo->forceFill(['major' => 'Computer Science', 'study_year' => 3, 'created_at' => now()->subMonths(3)])->save();
-        $demo->courses()->syncWithoutDetaching($courses->whereIn('code', ['CSC-301', 'CSC-302', 'CSC-303', 'STA-201'])->modelKeys());
+        $demo->courses()->syncWithoutDetaching($courses->whereIn('code', ['DBMG125', 'SYST121', 'NETW228', 'MATH322'])->modelKeys());
 
         $this->testAccount('202300001@ua.edu.lb', 'Test User Two', $demo->courses->modelKeys());
         $this->testAccount('202300002@ua.edu.lb', 'Test User Three', $demo->courses->modelKeys());
@@ -192,21 +215,16 @@ class DemoSeeder extends Seeder
      */
     private function students(Collection $courses): Collection
     {
-        $majors = [
-            'Computer Science' => ['CSC', 'MTH'],
-            'Business' => ['BUS', 'STA'],
-        ];
-
-        return User::factory()->count(self::STUDENTS)->create()->each(function (User $student) use ($courses, $majors): void {
-            $major = fake()->randomElement(array_keys($majors));
+        return User::factory()->count(self::STUDENTS)->create()->each(function (User $student) use ($courses): void {
+            $major = fake()->randomElement(array_keys(self::COURSES));
             $student->forceFill([
                 'major' => $major,
                 'study_year' => fake()->numberBetween(1, 4),
                 'created_at' => now()->subDays(fake()->numberBetween(20, 200)),
             ])->save();
 
-            $own = $courses->filter(fn (Course $course): bool => in_array(substr($course->code, 0, 3), $majors[$major], true));
-            $picked = $this->pickMany($own, min(4, $own->count()))->push($courses->firstWhere('code', 'ENG-101'));
+            $own = $courses->filter(fn (Course $course): bool => in_array($course->code, self::COURSES[$major], true));
+            $picked = $this->pickMany($own, min(4, $own->count()))->push($courses->firstWhere('code', self::SHARED_COURSE));
             $student->courses()->syncWithoutDetaching($picked->modelKeys());
         });
     }
@@ -440,7 +458,7 @@ class DemoSeeder extends Seeder
                 $startsAt = $this->campusTime(fake()->numberBetween(2, 20), $hour);
                 $event = Event::factory()->create([
                     'creator_id' => $this->pick($others)->id,
-                    'course_id' => $tag === 'academic' ? $courses->firstWhere('code', fake()->randomElement(['MTH-101', 'STA-201']))?->id : null,
+                    'course_id' => $tag === 'academic' ? $courses->firstWhere('code', fake()->randomElement(['MATH204', 'MATH322']))?->id : null,
                     'title' => $title,
                     'description' => fake()->boolean(70) ? fake()->sentence(12) : null,
                     'location' => $location,

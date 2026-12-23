@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/api/errors';
 import { Conversation, fetchConversations } from '@/api/messaging';
 import { EmptyState } from '@/components/EmptyState';
 import { Loading } from '@/components/Loading';
+import { useScreenFocus } from '@/hooks/useScreenFocus';
 import { colors, radius, spacing, typography } from '@/theme';
 
 function timeLabel(iso: string | null): string {
@@ -31,7 +32,7 @@ export default function Inbox() {
     }
   }, []);
 
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       load();
     }, [load]),
@@ -57,7 +58,7 @@ export default function Inbox() {
           }}
         />
       }
-      ListHeaderComponent={error ? <Text style={styles.error}>{error}</Text> : null}
+      ListHeaderComponent={error ? <Text style={styles.error}>{error}</Text> : undefined}
       ListEmptyComponent={
         <EmptyState
           icon="chatbubbles-outline"

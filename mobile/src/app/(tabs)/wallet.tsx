@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { LoanCard } from '@/components/LoanCard';
 import { Loading } from '@/components/Loading';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { useScreenFocus } from '@/hooks/useScreenFocus';
 import { colors, spacing, typography } from '@/theme';
 
 const SCOPES: { value: LoanScope; label: string }[] = [
@@ -30,7 +31,7 @@ export default function Wallet() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       let active = true;
       setError(null);

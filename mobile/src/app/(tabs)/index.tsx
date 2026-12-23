@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -14,6 +14,7 @@ import { ProjectCard } from '@/components/ProjectCard';
 import { Screen } from '@/components/Screen';
 import { StudyGroupCard } from '@/components/StudyGroupCard';
 import { useAuth } from '@/context/AuthContext';
+import { useScreenFocus } from '@/hooks/useScreenFocus';
 import { colors, spacing, typography } from '@/theme';
 
 export default function Home() {
@@ -22,7 +23,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
 
   // Reload on focus so joins and purchases made elsewhere are reflected.
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       let active = true;
       setError(null);
